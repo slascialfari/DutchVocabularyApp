@@ -1,0 +1,43 @@
+name: DutchVocab
+options:
+  bundleIdPrefix: dev.local
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  DutchVocab:
+    type: application
+    platform: iOS
+    sources:
+      - DutchVocab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.local.DutchVocab
+        INFOPLIST_KEY_CFBundleDisplayName: Dutch Vocab
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  DutchVocabTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - DutchVocabTests
+    dependencies:
+      - target: DutchVocab
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  DutchVocab:
+    build:
+      targets:
+        DutchVocab: all
+    test:
+      targets:
+        - DutchVocabTests

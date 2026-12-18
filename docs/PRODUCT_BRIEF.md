@@ -1,0 +1,32 @@
+# Dutch Vocabulary Builder — Product Brief (v1)
+
+## Problem
+After 12 years in the Netherlands I still struggle to follow native Dutch. Testing with Easy Dutch content showed that **the bottleneck is vocabulary, not listening**: when I know the words I understand them, and slowing the audio doesn't help with unknown words.
+
+## Vision
+The app knows my Dutch vocabulary, finds what's missing, and keeps creating the right material to expand it.
+
+## Decisions (v1)
+| Topic | Decision |
+|---|---|
+| Audience | Just me. Personal app, no accounts, no App Store. |
+| Platform | iOS, SwiftUI, local storage (SwiftData). iCloud sync later if needed. |
+| AI | OpenAI, called directly from the app with my own API key stored in the Keychain. No backend. |
+| Base language | English |
+| Level | A2, with gaps. The assessment should skip what I already know. |
+| Learning items | Words, expressions, separable verbs, particles and common word combinations (e.g. *ik heb er zin in*). |
+| Vocabulary source | Frequency list (subtitle/spoken corpus) as the backbone, AI-generated expressions around each word, plus importing **any Dutch text** (Easy Dutch transcripts, news articles, family messages, letters) to fill gaps. |
+| Topic priority | Family & partner's family; daily life & admin. |
+| Session length | 5–10 minutes a day. Sessions must stay short. |
+| Review type | Recognition first (Dutch, seen or heard → understood). Active recall later. Rating: "Did you know it?" No / Almost / Yes. |
+| Difficulty | Items, not the learner, get a CEFR level (A1–C1). New items adapt automatically to review results; a manual Easier / Auto / Harder setting overrides. No fixed "my level" setting, because knowledge is patchy. |
+| Success metric | **Benchmark coverage %**: share of words and expressions I know in 2–3 pinned benchmark texts (e.g. an Easy Dutch episode, a news article), re-scored as I learn. Target zone: 95%+ (comfortable). Other imports live in a library, not on Home. |
+
+## Not in v1
+Video integration, generated stories, active recall/speaking, streaks/XP, accounts, multiple users.
+
+## Open questions
+- Which frequency list (e.g. SUBTLEX-NL or an OpenSubtitles-based list): check licence and quality.
+- Spaced repetition algorithm: SM-2 (simple) or FSRS (better).
+- Built-in iOS Dutch voice vs OpenAI TTS for audio quality.
+- Add made-up fake words to the know/don't-know check to catch over-claiming?
