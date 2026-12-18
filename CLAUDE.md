@@ -19,7 +19,9 @@ xcodegen generate
 xcodebuild -scheme DutchVocab -destination 'platform=iOS Simulator,name=iPhone 17' build
 xcodebuild -scheme DutchVocab -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
-Don't pass `-derivedDataPath` inside the project folder: it's on the iCloud-synced Desktop, and iCloud's extended attributes make code signing fail. Use the default DerivedData location.
+The project lives in `~/Developer/DutchVocabularyApp`. Keep it out of iCloud-synced folders (Desktop, Documents): iCloud adds extended attributes that break code signing, and when the disk is full it offloads files, which breaks git and scripts.
+
+Seed content: `python3 scripts/generate_seed.py --sample 50` (OpenAI key from the Keychain, service `openai-api-key`).
 
 ## Product rules
 - Learning items include expressions, separable verbs and particles, not just words.

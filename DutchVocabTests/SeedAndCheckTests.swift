@@ -1,0 +1,59 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import DutchVocab
+
+@MainActor
+struct SeedAndCheckTests {
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: LearningItem.self, SavedText.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        return ModelContext(container)
+    }
+
+    private let seed = """
+    {"model": "test", "items": [
+      {"lemma": "de zin", "kind": "word", "english": "sentence; desire", "cefr": "A2", "usefulness": 5, "rank": 300,
+       "examples": [{"dutch": "Ik heb geen zin.", "english": "I don't feel like it."}],
+       "expressions": [
+         {"dutch": "ik heb er zin in", "english": "I'm looking forward to it", "cefr": "B1", "kind": "expression",
+          "example": {"dutch": "Morgen naar oma? Ik heb er zin in!", "english": "Grandma's tomorrow? Can't wait!"}},
+         {"dutch": "Ik heb er zin in", "english": "duplicate with different case", "cefr": "B1", "kind": "expression",
+          "example": {"dutch": "x", "english": "x"}}
+       ]},
+      {"lemma": "even", "kind": "particle", "english": "just, for a moment", "cefr": "A2", "usefulness": 5, "rank": 40,
+       "examples": [], "expressions": []}
+    ]}
+    """
+
+    @Test func importsCardsAndExpressionsInCheckOrder() throws {
+        let context = try makeContext()
+        let count = try SeedImporter.importSeed(Data(seed.utf8), into: context)
+        #expect(count == 3) // duplicate expression is skipped
+
+        let items = try context.fetch(FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)]))
+        #expect(items.map(\.dutch) == ["even", "de zin", "ik heb er zin in"])
+        #expect(items[0].kind == .particle)
+        #expect(items[2].kind == .expression)
+        #expect(items[2].frequencyRank == 300)
+        #expect(items.allSatisfy { $0.status == .unseen })
+    }
+
+    @Test func checkAnswersSetStatusAndDueDate() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let known = LearningItem(key: "a", dutch: "a", english: "a", kind: .word, cefr: "A1", frequencyRank: 1)
+        let unsure = LearningItem(key: "b", dutch: "b", english: "b", kind: .word, cefr: "A1", frequencyRank: 2)
+        let unknown = LearningItem(key: "c", dutch: "c", english: "c", kind: .word, cefr: "A1", frequencyRank: 3)
+
+        known.applyCheck(.known, now: now)
+        unsure.applyCheck(.unsure, now: now)
+        unknown.applyCheck(.unknown, now: now)
+
+        #expect(known.status == .known && known.dueDate == nil)
+        #expect(unsure.status == .learning && unsure.dueDate == now)
+        #expect(unknown.status == .learning && unknown.dueDate == now)
+        #expect(known.checkedAt == now)
+    }
+}

@@ -9,3 +9,8 @@ build/
 .env
 *.secrets
 Secrets.xcconfig
+
+# Downloaded source data (see scripts/generate_seed.py)
+data/sources/
+# Generated seed data and caches (the app bundles DutchVocab/Resources/seed.json)
+data/seed/

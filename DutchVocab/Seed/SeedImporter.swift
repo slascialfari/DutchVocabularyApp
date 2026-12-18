@@ -1,0 +1,82 @@
+import Foundation
+import SwiftData
+
+/// Shape of `seed.json`, produced by `scripts/generate_seed.py`.
+struct SeedFile: Decodable {
+    struct Card: Decodable {
+        let lemma: String
+        let kind: String
+        let english: String
+        let cefr: String
+        let usefulness: Int
+        let rank: Int
+        let examples: [ExampleSentence]
+        let expressions: [Expression]
+    }
+
+    struct Expression: Decodable {
+        let dutch: String
+        let english: String
+        let cefr: String
+        let kind: String
+        let example: ExampleSentence
+    }
+
+    let items: [Card]
+}
+
+enum SeedImporter {
+    /// Loads the bundled starter deck on first launch (when the store has no items yet).
+    @MainActor
+    static func importIfNeeded(into context: ModelContext, bundle: Bundle = .main) throws {
+        var probe = FetchDescriptor<LearningItem>()
+        probe.fetchLimit = 1
+        guard try context.fetch(probe).isEmpty,
+              let url = bundle.url(forResource: "seed", withExtension: "json") else { return }
+        try importSeed(Data(contentsOf: url), into: context)
+    }
+
+    /// Inserts every card and its expressions as learning items. Returns the number inserted.
+    @MainActor
+    @discardableResult
+    static func importSeed(_ data: Data, into context: ModelContext) throws -> Int {
+        let file = try JSONDecoder().decode(SeedFile.self, from: data)
+        var seen = Set<String>()
+        var inserted = 0
+
+        func insert(_ item: LearningItem) {
+            guard !item.key.isEmpty, seen.insert(item.key).inserted else { return }
+            context.insert(item)
+            inserted += 1
+        }
+
+        for card in file.items.sorted(by: { $0.rank < $1.rank }) {
+            insert(LearningItem(
+                key: card.lemma.lowercased(),
+                dutch: card.lemma,
+                english: card.english,
+                kind: ItemKind(rawValue: card.kind) ?? .word,
+                cefr: card.cefr,
+                frequencyRank: card.rank,
+                usefulness: card.usefulness,
+                checkOrder: card.rank * 10,
+                examples: card.examples
+            ))
+            for (i, expr) in card.expressions.prefix(9).enumerated() {
+                insert(LearningItem(
+                    key: expr.dutch.lowercased(),
+                    dutch: expr.dutch,
+                    english: expr.english,
+                    kind: ItemKind(rawValue: expr.kind) ?? .expression,
+                    cefr: expr.cefr,
+                    frequencyRank: card.rank,
+                    usefulness: card.usefulness,
+                    checkOrder: card.rank * 10 + i + 1,
+                    examples: [expr.example]
+                ))
+            }
+        }
+        try context.save()
+        return inserted
+    }
+}

@@ -8,7 +8,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Xcode SwiftUI project, SwiftData model for `LearningItem` (word or expression) and its review state, git repo.
 - **Done when:** the app runs on simulator and iPhone with an empty home screen.
 
-### S1 — Know / don't know check
+### S1 — Know / don't know check ✅ (built 18 Dec: 600 words + 1,220 expressions = 1,820 cards; awaiting test on iPhone)
 - Bundle a seed deck: about 1,500 frequent words plus their common expressions, each with an English gloss, 3 example sentences and a CEFR level (A1–C1; frequency plus AI judgement, so easy-word expressions like *ik heb er zin in* are graded correctly). Generated once with an OpenAI script, prioritising family and daily-life topics.
 - Flashcards in frequency order: tap the card to reveal the translation (tap again to hide), optional "Show in a sentence", then mark Know it / Not sure / Don't know.
 - **Done when:** I can map 100 items in about 5 minutes and see counts per status.

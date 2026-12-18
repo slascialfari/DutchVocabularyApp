@@ -8,6 +8,15 @@ enum ItemKind: String, Codable, CaseIterable {
     case expression
     case separableVerb
     case particle
+
+    var label: String {
+        switch self {
+        case .word: "Word"
+        case .expression: "Expression"
+        case .separableVerb: "Separable verb"
+        case .particle: "Particle"
+        }
+    }
 }
 
 /// What the app believes the learner knows about an item.
@@ -18,6 +27,13 @@ enum KnowledgeStatus: String, Codable {
     case mastered    // long review interval reached
 }
 
+/// Answer given on a flashcard in the vocabulary check (S1).
+enum CheckAnswer {
+    case known
+    case unsure
+    case unknown
+}
+
 struct ExampleSentence: Codable, Hashable {
     var dutch: String
     var english: String
@@ -25,18 +41,23 @@ struct ExampleSentence: Codable, Hashable {
 
 @Model
 final class LearningItem {
-    /// Stable key, e.g. the lemma or the normalised expression.
+    /// Stable key: the lowercased lemma or expression.
     @Attribute(.unique) var key: String
     var dutch: String
     var english: String
     var kind: ItemKind
-    /// CEFR level of the item (A1–C1), not of the learner.
+    /// CEFR level of the item (A1–C2), not of the learner.
     var cefr: String
     /// Rank in the frequency list; lower is more common.
     var frequencyRank: Int
+    /// 1–5: how useful for everyday family and daily-life conversation.
+    var usefulness: Int = 3
+    /// Order in which the check shows items (frequency order, expressions right after their word).
+    var checkOrder: Int = 0
     var examples: [ExampleSentence]
 
     var status: KnowledgeStatus
+    var checkedAt: Date?
 
     // Spaced repetition state (used from S2).
     var dueDate: Date?
@@ -51,6 +72,8 @@ final class LearningItem {
         kind: ItemKind,
         cefr: String,
         frequencyRank: Int,
+        usefulness: Int = 3,
+        checkOrder: Int = 0,
         examples: [ExampleSentence] = []
     ) {
         self.key = key
@@ -59,11 +82,28 @@ final class LearningItem {
         self.kind = kind
         self.cefr = cefr
         self.frequencyRank = frequencyRank
+        self.usefulness = usefulness
+        self.checkOrder = checkOrder
         self.examples = examples
         self.status = .unseen
+        self.checkedAt = nil
         self.dueDate = nil
         self.intervalDays = 0
         self.repetitions = 0
         self.lapses = 0
+    }
+
+    /// Records the learner's answer in the vocabulary check.
+    /// "Know it" marks the item known; "Not sure" and "Don't know" queue it for review now.
+    func applyCheck(_ answer: CheckAnswer, now: Date = .now) {
+        checkedAt = now
+        switch answer {
+        case .known:
+            status = .known
+            dueDate = nil
+        case .unsure, .unknown:
+            status = .learning
+            dueDate = now
+        }
     }
 }
