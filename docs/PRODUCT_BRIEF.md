@@ -21,6 +21,7 @@ The app knows my Dutch vocabulary, finds what's missing, and keeps creating the 
 | Review type | Recognition first (Dutch, seen or heard → understood). Active recall later. Rating: "Did you know it?" No / Almost / Yes. |
 | Difficulty | Items, not the learner, get a CEFR level (A1–C1). New items adapt automatically to review results; a manual Easier / Auto / Harder setting overrides. No fixed "my level" setting, because knowledge is patchy. |
 | Success metric | **Benchmark coverage %**: share of words and expressions I know in 2–3 pinned benchmark texts (e.g. an Easy Dutch episode, a news article), re-scored as I learn. Target zone: 95%+ (comfortable). Other imports live in a library, not on Home. |
+| Vocabulary target | **95% coverage of my benchmark texts**, not a word count. Measured on the subtitle corpus: the starter list (600 base words, 1,820 cards) covers ~80% of spoken Dutch; ~3,000–4,000 base words reach ~95%. So: finish the starter list, then grow it in steps of ~1,000 base words toward ~3,000, and fill personal gaps (baby, health, admin) from imported texts. |
 
 ## Not in v1
 Video integration, generated stories, active recall/speaking, streaks/XP, accounts, multiple users.

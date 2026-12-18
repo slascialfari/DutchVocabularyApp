@@ -47,6 +47,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** after a run of "No" answers, the next session introduces noticeably easier items, and the setting overrides it.
 
 ## Later
+- Grow the word list: extend the seed in steps of ~1,000 base words (toward ~3,000) and merge new words into an existing install without touching progress. Do it before the unchecked words run low.
 - Audio auto-play and better voices (basic Dutch audio already shipped in S1).
 - iOS Share Sheet: share an article from Safari, or text from any app, straight into the app.
 - Import from a URL (fetch the article text automatically).
