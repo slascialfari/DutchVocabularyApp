@@ -13,15 +13,29 @@ final class SentenceService {
 
     static let chunkSize = 10
 
-    /// Generates sentences for the given items that don't have one yet. Safe to call often.
+    /// Items waiting for a sentence; picked up by the running generation loop.
+    private var pending: [LearningItem] = []
+
+    /// Generates sentences for the given items that don't have one yet. Safe to call often:
+    /// items requested while a batch is running are queued and generated right after it.
     func prepare(_ items: [LearningItem], context: ModelContext) async {
-        guard !isGenerating, let key = KeychainStore.loadKey() else { return }
-        let todo = items.filter { $0.nextExample == nil }
-        guard !todo.isEmpty else { return }
+        guard let key = KeychainStore.loadKey() else { return }
+        pending.append(contentsOf: items.filter { $0.nextExample == nil })
+        guard !isGenerating else { return }
 
         isGenerating = true
         defer { isGenerating = false }
+        while !pending.isEmpty {
+            var seen = Set<String>()
+            let batch = pending.filter { $0.nextExample == nil && seen.insert($0.key).inserted }
+            pending = []
+            if !batch.isEmpty {
+                await generate(batch, key: key, context: context)
+            }
+        }
+    }
 
+    private func generate(_ todo: [LearningItem], key: String, context: ModelContext) async {
         let requests = todo.map(\.sentenceRequest)
         let chunks = stride(from: 0, to: requests.count, by: Self.chunkSize).map {
             Array(requests[$0..<min($0 + Self.chunkSize, requests.count)])

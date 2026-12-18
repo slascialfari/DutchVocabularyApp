@@ -184,10 +184,12 @@ struct ReviewView: View {
         item.applyReview(answer)
         try? context.save()
         reviewedCount += 1
-        // A missed item comes back once more at the end of this session.
+        // A missed item comes back once more at the end of this session, with a new sentence
+        // (written now in the background) so the learner recognises the word, not the sentence.
         if answer == .no, !requeued.contains(item.key) {
             requeued.insert(item.key)
             queue.append(item)
+            Task { await sentences.prepare([item], context: context) }
         }
         revealed = false
         withAnimation(.snappy) { index += 1 }
