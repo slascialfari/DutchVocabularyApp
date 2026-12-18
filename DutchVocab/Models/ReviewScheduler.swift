@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Answer to "Did you know it?" in a review (S2).
 enum ReviewAnswer: CaseIterable {
@@ -50,6 +51,11 @@ extension LearningItem {
     }
 
     func applyReview(_ answer: ReviewAnswer, now: Date = .now) {
+        // Remember the sentence just shown, and use a new one next time.
+        if let shown = reviewSentence?.dutch {
+            pastSentences = Array((pastSentences + [shown]).suffix(8))
+        }
+        nextExample = nil
         let next = ReviewScheduler.nextInterval(after: answer, interval: intervalDays)
         switch answer {
         case .no:
@@ -71,9 +77,31 @@ extension LearningItem {
         status == .learning && (dueDate ?? .distantPast) <= date
     }
 
-    /// Example sentence for the n-th review, rotating so the learner doesn't memorise one sentence.
-    var reviewExample: ExampleSentence? {
+    /// Sentence for this review: the fresh AI one if ready, otherwise a stored example
+    /// (rotating, and never the first one, which the Check screen already showed).
+    var reviewSentence: ReviewSentence? {
+        if let fresh = nextExample {
+            return ReviewSentence(dutch: fresh.dutch, english: fresh.english, target: fresh.target, isFresh: true)
+        }
         guard !examples.isEmpty else { return nil }
-        return examples[(repetitions + lapses) % examples.count]
+        let pool = examples.count > 1 ? Array(examples.dropFirst()) : examples
+        let pick = pool[(repetitions + lapses) % pool.count]
+        return ReviewSentence(dutch: pick.dutch, english: pick.english, target: dutch, isFresh: false)
     }
+
+    /// Cards due now, oldest first, in check order.
+    static func dueQueue(in context: ModelContext, now: Date = .now) -> [LearningItem] {
+        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
+        return all
+            .filter { $0.isDue(at: now) }
+            .sorted { ($0.dueDate ?? .distantPast, $0.checkOrder) < ($1.dueDate ?? .distantPast, $1.checkOrder) }
+    }
+}
+
+struct ReviewSentence: Equatable {
+    let dutch: String
+    let english: String
+    /// What to highlight in the sentence.
+    let target: String
+    let isFresh: Bool
 }

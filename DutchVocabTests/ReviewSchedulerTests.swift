@@ -47,11 +47,31 @@ struct ReviewSchedulerTests {
         #expect(item().isDue(at: Date(timeIntervalSince1970: 10)))
     }
 
-    @Test func examplesRotate() {
+    @Test func fallbackNeverRepeatsTheCheckSentence() {
         let it = item()
-        let first = it.reviewExample
+        // Item has 2 stored examples; the first was shown in Check, so reviews use the second.
+        #expect(it.reviewSentence?.dutch == "Wat een zin!")
+        #expect(it.reviewSentence?.isFresh == false)
+    }
+
+    @Test func freshSentenceIsUsedOnceThenRemembered() {
+        let it = item()
+        it.nextExample = GeneratedExample(dutch: "Heb je zin in koffie?", english: "Fancy a coffee?", target: "zin")
+        #expect(it.reviewSentence?.isFresh == true)
+        #expect(it.reviewSentence?.target == "zin")
         it.applyReview(.yes)
-        #expect(it.reviewExample != first)
+        #expect(it.nextExample == nil)
+        #expect(it.pastSentences.contains("Heb je zin in koffie?"))
+        #expect(it.sentenceRequest.previous.contains("Heb je zin in koffie?"))
+        #expect(it.sentenceRequest.previous.contains("Ik heb geen zin.")) // the Check sentence
+    }
+
+    @Test func decodesOpenAIResponse() throws {
+        let content = #"{"items":[{"key":"zin","dutch":"Heb je zin?","english":"Fancy it?","target":"zin"}]}"#
+        let body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": content]]]])
+        let sentences = try OpenAIClient.decodeSentences(body)
+        #expect(sentences.count == 1)
+        #expect(sentences[0].target == "zin")
     }
 
     @Test func highlightFindsWordWithoutArticle() {

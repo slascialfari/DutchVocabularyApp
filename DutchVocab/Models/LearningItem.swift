@@ -39,6 +39,14 @@ struct ExampleSentence: Codable, Hashable {
     var english: String
 }
 
+/// A fresh AI sentence prepared for the item's next review.
+struct GeneratedExample: Codable, Hashable {
+    var dutch: String
+    var english: String
+    /// The item exactly as it appears in the sentence, for highlighting.
+    var target: String
+}
+
 @Model
 final class LearningItem {
     /// Stable key: the lowercased lemma or expression.
@@ -58,6 +66,11 @@ final class LearningItem {
 
     var status: KnowledgeStatus
     var checkedAt: Date?
+
+    /// Fresh sentence for the next review (S2b); nil until generated.
+    var nextExample: GeneratedExample? = nil
+    /// Sentences already shown in reviews, so new ones differ.
+    var pastSentences: [String] = []
 
     // Spaced repetition state (used from S2).
     var dueDate: Date?

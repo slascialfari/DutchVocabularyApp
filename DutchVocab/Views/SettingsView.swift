@@ -1,0 +1,62 @@
+import SwiftUI
+
+/// Where the learner pastes their OpenAI key (stored in the iPhone's Keychain).
+struct SettingsView: View {
+    @State private var input = ""
+    @State private var savedKey = KeychainStore.loadKey()
+    @State private var status: String?
+    @State private var testing = false
+
+    var body: some View {
+        Form {
+            Section {
+                if let savedKey {
+                    LabeledContent("Saved key", value: "…" + savedKey.suffix(4))
+                    Button(testing ? "Testing…" : "Test connection") { Task { await test(savedKey) } }
+                        .disabled(testing)
+                    Button("Remove key", role: .destructive) {
+                        KeychainStore.deleteKey()
+                        self.savedKey = nil
+                        status = nil
+                    }
+                } else {
+                    SecureField("Paste your key (sk-…)", text: $input)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Save key") { save() }
+                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if let status {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("OpenAI key")
+            } footer: {
+                Text("Used to write a fresh sentence for every review card. The key is stored only in this iPhone's Keychain. Create one at platform.openai.com → API keys; usage is billed to your OpenAI account.")
+            }
+        }
+        .navigationTitle("Settings")
+    }
+
+    private func save() {
+        let key = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard KeychainStore.saveKey(key) else {
+            status = "Couldn't save the key."
+            return
+        }
+        input = ""
+        savedKey = key
+        Task { await test(key) }
+    }
+
+    private func test(_ key: String) async {
+        testing = true
+        defer { testing = false }
+        do {
+            try await OpenAIClient.testKey(key)
+            status = "Connected. Fresh sentences are on."
+        } catch {
+            status = error.localizedDescription
+        }
+    }
+}

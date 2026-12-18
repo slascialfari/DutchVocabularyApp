@@ -38,6 +38,11 @@ struct RootView: View {
             do {
                 try SeedImporter.importIfNeeded(into: context)
                 #if DEBUG
+                // Simulator only: take the key from the launch environment (SIMCTL_CHILD_OPENAI_API_KEY).
+                if KeychainStore.loadKey() == nil,
+                   let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty {
+                    KeychainStore.saveKey(key)
+                }
                 // `-demoReview`: mark the first 12 cards "Don't know" so Review has content (Simulator only).
                 if ProcessInfo.processInfo.arguments.contains("-demoReview") {
                     var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
@@ -48,6 +53,9 @@ struct RootView: View {
                     try context.save()
                 }
                 #endif
+                // Write fresh sentences for today's reviews in the background.
+                let due = Array(LearningItem.dueQueue(in: context).prefix(ReviewView.sessionSize))
+                await SentenceService.shared.prepare(due, context: context)
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }

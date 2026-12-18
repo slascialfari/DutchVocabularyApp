@@ -31,6 +31,11 @@ struct HomeView: View {
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(.accent)
+                            if KeychainStore.loadKey() == nil {
+                                Text("Add your OpenAI key in Settings (gear, top right) for a fresh sentence on every card.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                         } else {
                             Text(learning == 0 ? "Mark words \"Not sure\" or \"Don't know\" in Check to start reviewing." : "All done for now. Next cards come back later.")
                                 .font(.subheadline)
@@ -68,6 +73,16 @@ struct HomeView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Goedemorgen")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Settings")
+                }
+            }
         }
     }
 

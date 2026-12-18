@@ -1,0 +1,126 @@
+import Foundation
+
+/// One item to write a fresh sentence for.
+struct SentenceRequest: Codable, Sendable {
+    let key: String
+    let item: String
+    let meaning: String
+    let previous: [String]
+}
+
+/// A fresh sentence returned by the model.
+struct GeneratedSentence: Codable, Sendable {
+    let key: String
+    let dutch: String
+    let english: String
+    let target: String
+}
+
+enum OpenAIError: LocalizedError {
+    case noKey
+    case http(Int, String)
+    case badResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .noKey: "No OpenAI key saved."
+        case .http(401, _): "The key was rejected. Check that it is correct and not revoked."
+        case .http(429, _): "Rate limit or no credit left. Check billing on platform.openai.com."
+        case .http(let code, let message): "OpenAI error \(code): \(message)"
+        case .badResponse: "Unexpected response from OpenAI."
+        }
+    }
+}
+
+/// Minimal OpenAI Chat Completions client with JSON-schema structured output.
+enum OpenAIClient {
+    static let model = "gpt-5.5"
+
+    static let sentencePrompt = """
+    You write fresh example sentences for one Dutch learner: English speaker, about A2, \
+    lives in the Netherlands with a Dutch partner, a baby on the way, in-laws, neighbours, \
+    shops, the doctor and the gemeente.
+
+    For each input item write ONE new sentence:
+    - natural spoken Netherlands Dutch (not Flemish), 6-12 words;
+    - the other words simple (A1-A2) so the item is the only possible difficulty;
+    - use the item in the given meaning; inflect or split it as Dutch requires;
+    - a different situation and sentence structure from every sentence in "previous";
+    - context should make the meaning guessable.
+    english: a natural English translation.
+    target: the exact characters of the item as they appear in your sentence \
+    (for a split separable verb, the conjugated verb part only).
+    key: copy the input key exactly.
+    """
+
+    private static var sentenceSchema: [String: Any] { [
+        "type": "object", "additionalProperties": false, "required": ["items"],
+        "properties": ["items": [
+            "type": "array",
+            "items": [
+                "type": "object", "additionalProperties": false,
+                "required": ["key", "dutch", "english", "target"],
+                "properties": [
+                    "key": ["type": "string"], "dutch": ["type": "string"],
+                    "english": ["type": "string"], "target": ["type": "string"],
+                ],
+            ],
+        ]],
+    ] }
+
+    static func freshSentences(for requests: [SentenceRequest], key: String) async throws -> [GeneratedSentence] {
+        let lines = try requests.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        let body: [String: Any] = [
+            "model": model,
+            "reasoning_effort": "low",
+            "messages": [
+                ["role": "system", "content": sentencePrompt],
+                ["role": "user", "content": lines.joined(separator: "\n")],
+            ],
+            "response_format": [
+                "type": "json_schema",
+                "json_schema": ["name": "sentences", "strict": true, "schema": sentenceSchema],
+            ],
+        ]
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try check(response, data)
+        return try decodeSentences(data)
+    }
+
+    /// Decodes a chat-completion response whose message content is `{"items": [...]}`.
+    static func decodeSentences(_ data: Data) throws -> [GeneratedSentence] {
+        struct Completion: Decodable {
+            struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }
+            let choices: [Choice]
+        }
+        struct Items: Decodable { let items: [GeneratedSentence] }
+        guard let content = try JSONDecoder().decode(Completion.self, from: data).choices.first?.message.content else {
+            throw OpenAIError.badResponse
+        }
+        return try JSONDecoder().decode(Items.self, from: Data(content.utf8)).items
+    }
+
+    /// Cheap call that verifies the key works.
+    static func testKey(_ key: String) async throws {
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try check(response, data)
+    }
+
+    private static func check(_ response: URLResponse, _ data: Data) throws {
+        guard let http = response as? HTTPURLResponse else { throw OpenAIError.badResponse }
+        guard (200..<300).contains(http.statusCode) else {
+            let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])
+                .flatMap { ($0["error"] as? [String: Any])?["message"] as? String } ?? ""
+            throw OpenAIError.http(http.statusCode, String(message.prefix(200)))
+        }
+    }
+}

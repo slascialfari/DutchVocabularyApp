@@ -13,6 +13,7 @@ struct ReviewView: View {
     @State private var revealed = false
     @State private var reviewedCount = 0
     @State private var speaker = Speaker()
+    private let sentences = SentenceService.shared
 
     var body: some View {
         NavigationStack {
@@ -29,7 +30,11 @@ struct ReviewView: View {
                     } else if index < queue.count {
                         ProgressView(value: Double(index), total: Double(queue.count))
                             .tint(.accent)
-                        reviewCard(queue[index])
+                        if !revealed, queue[index].nextExample == nil, sentences.isGenerating {
+                            writingCard
+                        } else {
+                            reviewCard(queue[index])
+                        }
                         if revealed {
                             answers(for: queue[index])
                         } else {
@@ -43,6 +48,7 @@ struct ReviewView: View {
                                     .background(Color.primary, in: RoundedRectangle(cornerRadius: 14))
                             }
                             .buttonStyle(.plain)
+                            .disabled(queue[index].nextExample == nil && sentences.isGenerating)
                         }
                     } else {
                         summary
@@ -67,8 +73,18 @@ struct ReviewView: View {
         }
     }
 
+    private var writingCard: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text("Writing a fresh sentence…")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 300)
+        .background(.background, in: RoundedRectangle(cornerRadius: 24))
+    }
+
     private func reviewCard(_ item: LearningItem) -> some View {
-        let example = item.reviewExample
+        let example = item.reviewSentence
         return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("WHAT DOES THIS MEAN?")
@@ -88,7 +104,8 @@ struct ReviewView: View {
             }
 
             if let example {
-                let highlighted = Self.highlight(item.dutch, in: example.dutch)
+                let highlighted = Self.highlight(example.target, in: example.dutch)
+                    ?? Self.highlight(item.dutch, in: example.dutch)
                 if highlighted == nil {
                     Badge(text: item.dutch)
                 }
@@ -144,7 +161,7 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Done for now").font(.title2.bold())
             Text("You reviewed \(reviewedCount) cards.")
-            let dueNow = dueItems().count
+            let dueNow = LearningItem.dueQueue(in: context).count
             Text(dueNow > 0 ? "\(dueNow) more are due." : "Next items come back tomorrow or later.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -176,15 +193,10 @@ struct ReviewView: View {
         withAnimation(.snappy) { index += 1 }
     }
 
-    private func dueItems() -> [LearningItem] {
-        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
-        return all
-            .filter { $0.isDue() }
-            .sorted { ($0.dueDate ?? .distantPast, $0.checkOrder) < ($1.dueDate ?? .distantPast, $1.checkOrder) }
-    }
-
     private func loadQueue() {
-        queue = Array(dueItems().prefix(Self.sessionSize))
+        queue = Array(LearningItem.dueQueue(in: context).prefix(Self.sessionSize))
+        let toPrepare = queue
+        Task { await sentences.prepare(toPrepare, context: context) }
         requeued = []
         index = 0
         revealed = false

@@ -19,12 +19,18 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Card shows a Dutch example sentence with the item highlighted → tap to reveal meaning → "Did you know it?" No / Almost / Yes. Each button shows when the item comes back; the gaps grow with each Yes. Three answers, not Anki's four, because four was unclear in the prototype.
 - **Done when:** I can do a daily review and items come back on a schedule.
 
+### S2b — Fresh AI sentence on every review ✅ (built 18 Dec; idea from using S2)
+- Stored sentences repeat, so I'd memorise the sentence instead of the word. Now each review card gets a new OpenAI sentence (gpt-5.5, low reasoning), different from every sentence already seen for that item, with the used word form highlighted.
+- Generated in the background when the app opens (≈8 s per 10 cards), so reviews don't wait. Offline / no key: stored sentences, never the one shown in Check.
+- In-app OpenAI key: Settings (gear on Home), saved in the iPhone Keychain, with a connection test. S3 and S4 reuse it.
+- **Done when:** the same card shows a different sentence at each review.
+
 ### S3 — Read: stories from my words (idea from using S1)
 - AI (OpenAI, live in the app) writes a short story or dialogue (~150 words) from words I marked known, plus 2–3 words I'm learning (~95% known).
 - I pick a setting (in-laws, verloskundige, gemeente, random) or let it choose.
 - Tap any word for its meaning; tapping a "known" word offers "Didn't know this one?" → moves it to review. This checks whether "known" marks hold up in context.
 - Read-aloud button; optional 2 comprehension questions.
-- Needs the in-app OpenAI key setup (Settings screen, key in the iPhone Keychain); S4 reuses it.
+- Reuses the in-app OpenAI key from S2b.
 - **Done when:** I can generate a story from my known words, read it, look up words, and flag words I didn't actually know.
 
 ### S4 — Import any Dutch text + coverage
@@ -43,7 +49,6 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Audio auto-play and better voices (basic Dutch audio already shipped in S1).
 - iOS Share Sheet: share an article from Safari, or text from any app, straight into the app.
 - Import from a URL (fetch the article text automatically).
-- Fresh AI-generated sentences at review time, so I don't memorise one card.
 - Separate listening-recognition track.
 - Fake words in the assessment.
 - Active recall (English → Dutch).
