@@ -6,9 +6,20 @@ struct SettingsView: View {
     @State private var savedKey = KeychainStore.loadKey()
     @State private var status: String?
     @State private var testing = false
+    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
 
     var body: some View {
         Form {
+            Section {
+                Picker("Cards per lesson", selection: $lessonSize) {
+                    ForEach(LessonSettings.options, id: \.self) { Text("\($0)").tag($0) }
+                }
+            } header: {
+                Text("Lessons")
+            } footer: {
+                Text("About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson.")
+            }
+
             Section {
                 if let savedKey {
                     LabeledContent("Saved key", value: "…" + savedKey.suffix(4))

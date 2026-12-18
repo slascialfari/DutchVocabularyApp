@@ -6,6 +6,7 @@ struct HomeView: View {
     var openReview: () -> Void
 
     @Query private var items: [LearningItem]
+    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
@@ -22,10 +23,14 @@ struct HomeView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(due)").font(.system(size: 44, weight: .bold))
                             Text(due == 1 ? "card due" : "cards due").foregroundStyle(.secondary)
+                            if due > 0 {
+                                let lessons = LessonSettings.lessons(for: due, size: lessonSize)
+                                Text("· \(lessons) \(lessons == 1 ? "lesson" : "lessons")").foregroundStyle(.secondary)
+                            }
                         }
                         if due > 0 {
                             Button(action: openReview) {
-                                Text("Start review")
+                                Text("Start lesson")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity, minHeight: 52)
                             }

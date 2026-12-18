@@ -23,7 +23,7 @@ struct RootView: View {
             Tab("Check", systemImage: "rectangle.on.rectangle", value: AppTab.check) {
                 CheckView()
             }
-            Tab("Review", systemImage: "arrow.trianglehead.2.clockwise", value: AppTab.review) {
+            Tab("Lessons", systemImage: "arrow.trianglehead.2.clockwise", value: AppTab.review) {
                 ReviewView()
             }
             Tab("Texts", systemImage: "doc.text", value: AppTab.texts) {
@@ -54,7 +54,7 @@ struct RootView: View {
                 }
                 #endif
                 // Write fresh sentences for today's reviews in the background.
-                let due = Array(LearningItem.dueQueue(in: context).prefix(ReviewView.sessionSize))
+                let due = Array(LearningItem.dueQueue(in: context).prefix(LessonSettings.size * 2))
                 await SentenceService.shared.prepare(due, context: context)
             } catch {
                 assertionFailure("Seed import failed: \(error)")

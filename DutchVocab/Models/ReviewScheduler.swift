@@ -14,6 +14,24 @@ enum ReviewAnswer: CaseIterable {
     }
 }
 
+/// Reviews are split into short lessons with a clear end.
+enum LessonSettings {
+    static let storageKey = "lessonSize"
+    static let options = [5, 10, 15, 20, 30]
+    static let defaultSize = 10
+    /// A missed card comes back after this many other cards in the same lesson.
+    static let requeueGap = 3
+
+    static var size: Int {
+        let stored = UserDefaults.standard.integer(forKey: storageKey)
+        return options.contains(stored) ? stored : defaultSize
+    }
+
+    static func lessons(for cards: Int, size: Int = size) -> Int {
+        cards == 0 ? 0 : (cards + size - 1) / size
+    }
+}
+
 /// Simple spaced-repetition schedule: gaps grow with each "Yes", shrink back on "No".
 enum ReviewScheduler {
     /// An item whose gap reaches this many days counts as mastered.

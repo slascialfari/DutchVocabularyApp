@@ -80,3 +80,12 @@ struct ReviewSchedulerTests {
         #expect(ReviewView.highlight("zin", in: "We gaan zingen.") == nil)
     }
 }
+
+struct LessonSettingsTests {
+    @Test func lessonCountRoundsUp() {
+        #expect(LessonSettings.lessons(for: 0, size: 10) == 0)
+        #expect(LessonSettings.lessons(for: 10, size: 10) == 1)
+        #expect(LessonSettings.lessons(for: 34, size: 10) == 4)
+        #expect(LessonSettings.lessons(for: 3, size: 5) == 1)
+    }
+}

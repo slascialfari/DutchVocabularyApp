@@ -1,17 +1,16 @@
 import SwiftData
 import SwiftUI
 
-/// S2: daily recognition reviews of items marked "Not sure" / "Don't know".
+/// S2: daily recognition reviews of items marked "Not sure" / "Don't know", in short lessons.
 struct ReviewView: View {
-    static let sessionSize = 20
-
     @Environment(\.modelContext) private var context
+    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
+    @State private var tally = (knew: 0, almost: 0, missed: 0)
     @State private var queue: [LearningItem] = []
     @State private var requeued: Set<String> = []
     @State private var loaded = false
     @State private var index = 0
     @State private var revealed = false
-    @State private var reviewedCount = 0
     @State private var speaker = Speaker()
     private let sentences = SentenceService.shared
 
@@ -57,7 +56,7 @@ struct ReviewView: View {
                 .padding(20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Review")
+            .navigationTitle("Lesson")
             .toolbar {
                 if loaded, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -159,17 +158,24 @@ struct ReviewView: View {
 
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Done for now").font(.title2.bold())
-            Text("You reviewed \(reviewedCount) cards.")
+            Text("Lesson done").font(.title2.bold())
+            HStack(spacing: 24) {
+                resultStat(tally.knew, "Knew it")
+                resultStat(tally.almost, "Almost")
+                resultStat(tally.missed, "Missed")
+            }
             let dueNow = LearningItem.dueQueue(in: context).count
-            Text(dueNow > 0 ? "\(dueNow) more are due." : "Next items come back tomorrow or later.")
+            let lessonsLeft = LessonSettings.lessons(for: dueNow, size: lessonSize)
+            Text(dueNow > 0
+                 ? "\(dueNow) cards left today, about \(lessonsLeft) more \(lessonsLeft == 1 ? "lesson" : "lessons")."
+                 : "All done for today. Next cards come back tomorrow or later.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if dueNow > 0 {
                 Button {
                     loadQueue()
                 } label: {
-                    Text("Review more")
+                    Text("Next lesson")
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 48)
                 }
@@ -180,15 +186,26 @@ struct ReviewView: View {
         .card()
     }
 
+    private func resultStat(_ value: Int, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(value)").font(.title.bold())
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
     private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
         item.applyReview(answer)
         try? context.save()
-        reviewedCount += 1
-        // A missed item comes back once more at the end of this session, with a new sentence
-        // (written now in the background) so the learner recognises the word, not the sentence.
+        switch answer {
+        case .yes: tally.knew += 1
+        case .almost: tally.almost += 1
+        case .no: tally.missed += 1
+        }
+        // A missed item comes back a few cards later in this lesson, while it's still fresh,
+        // with a new sentence (written now in the background) so the word is tested, not the sentence.
         if answer == .no, !requeued.contains(item.key) {
             requeued.insert(item.key)
-            queue.append(item)
+            queue.insert(item, at: min(index + 1 + LessonSettings.requeueGap, queue.count))
             Task { await sentences.prepare([item], context: context) }
         }
         revealed = false
@@ -196,13 +213,13 @@ struct ReviewView: View {
     }
 
     private func loadQueue() {
-        queue = Array(LearningItem.dueQueue(in: context).prefix(Self.sessionSize))
+        queue = Array(LearningItem.dueQueue(in: context).prefix(lessonSize))
         let toPrepare = queue
         Task { await sentences.prepare(toPrepare, context: context) }
         requeued = []
         index = 0
         revealed = false
-        reviewedCount = 0
+        tally = (0, 0, 0)
         loaded = true
     }
 

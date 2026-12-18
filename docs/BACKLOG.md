@@ -14,7 +14,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** I can map 100 items in about 5 minutes and see counts per status.
 
 ### S2 — Spaced repetition reviews (recognition) ✅ (built 18 Dec; awaiting test on iPhone)
-- Daily queue from "don't know" and "not sure" items, 20 cards per session ("Review more" if more are due). A "No" comes back once more at the end of the session.
+- Due cards are split into **lessons** (Settings: 5/10/15/20/30 cards, default 10 ≈ 3 min) with a clear end: knew / almost / missed, then "Next lesson" with how many are left today. A "No" comes back 3 cards later in the same lesson, with a new sentence.
 - Gaps on "Yes": 3 → 8 → 20 → 50 days, then mastered (60+ days). "Almost": tomorrow, then +20%. Example sentences rotate between reviews.
 - Card shows a Dutch example sentence with the item highlighted → tap to reveal meaning → "Did you know it?" No / Almost / Yes. Each button shows when the item comes back; the gaps grow with each Yes. Three answers, not Anki's four, because four was unclear in the prototype.
 - **Done when:** I can do a daily review and items come back on a schedule.
