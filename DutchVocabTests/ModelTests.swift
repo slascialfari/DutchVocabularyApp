@@ -6,7 +6,7 @@ import Testing
 struct ModelTests {
     @Test func learningItemPersists() throws {
         let container = try ModelContainer(
-            for: LearningItem.self, SavedText.self,
+            for: LearningItem.self, SavedText.self, Story.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         let context = container.mainContext

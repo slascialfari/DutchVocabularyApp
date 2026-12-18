@@ -32,6 +32,12 @@ enum OpenAIError: LocalizedError {
     }
 }
 
+/// Envelope of a chat-completion response.
+private struct Completion: Decodable {
+    struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }
+    let choices: [Choice]
+}
+
 /// Minimal OpenAI Chat Completions client with JSON-schema structured output.
 enum OpenAIClient {
     static let model = "gpt-5.5"
@@ -70,41 +76,55 @@ enum OpenAIClient {
 
     static func freshSentences(for requests: [SentenceRequest], key: String) async throws -> [GeneratedSentence] {
         let lines = try requests.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        struct Items: Decodable { let items: [GeneratedSentence] }
+        let result: Items = try await structured(
+            system: sentencePrompt, user: lines.joined(separator: "\n"),
+            name: "sentences", schema: try JSONSerialization.data(withJSONObject: sentenceSchema), key: key)
+        return result.items
+    }
+
+    /// One chat completion whose reply must match `schema` (JSON Schema as JSON data), decoded as `T`.
+    static func structured<T: Decodable>(
+        system: String, user: String, name: String, schema: Data, key: String
+    ) async throws -> T {
+        let schema = try JSONSerialization.jsonObject(with: schema)
         let body: [String: Any] = [
             "model": model,
             "reasoning_effort": "low",
             "messages": [
-                ["role": "system", "content": sentencePrompt],
-                ["role": "user", "content": lines.joined(separator: "\n")],
+                ["role": "system", "content": system],
+                ["role": "user", "content": user],
             ],
             "response_format": [
                 "type": "json_schema",
-                "json_schema": ["name": "sentences", "strict": true, "schema": sentenceSchema],
+                "json_schema": ["name": name, "strict": true, "schema": schema],
             ],
         ]
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
         request.httpMethod = "POST"
-        request.timeoutInterval = 120
+        request.timeoutInterval = 180
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
 
         let (data, response) = try await URLSession.shared.data(for: request)
         try check(response, data)
-        return try decodeSentences(data)
+        return try decodeContent(data)
+    }
+
+    /// Decodes the message content of a chat-completion response as `T`.
+    static func decodeContent<T: Decodable>(_ data: Data) throws -> T {
+        guard let content = try JSONDecoder().decode(Completion.self, from: data).choices.first?.message.content else {
+            throw OpenAIError.badResponse
+        }
+        return try JSONDecoder().decode(T.self, from: Data(content.utf8))
     }
 
     /// Decodes a chat-completion response whose message content is `{"items": [...]}`.
     static func decodeSentences(_ data: Data) throws -> [GeneratedSentence] {
-        struct Completion: Decodable {
-            struct Choice: Decodable { struct Message: Decodable { let content: String? }; let message: Message }
-            let choices: [Choice]
-        }
         struct Items: Decodable { let items: [GeneratedSentence] }
-        guard let content = try JSONDecoder().decode(Completion.self, from: data).choices.first?.message.content else {
-            throw OpenAIError.badResponse
-        }
-        return try JSONDecoder().decode(Items.self, from: Data(content.utf8)).items
+        let items: Items = try decodeContent(data)
+        return items.items
     }
 
     /// Cheap call that verifies the key works.

@@ -7,6 +7,6 @@ struct DutchVocabApp: App {
         WindowGroup {
             RootView()
         }
-        .modelContainer(for: [LearningItem.self, SavedText.self])
+        .modelContainer(for: [LearningItem.self, SavedText.self, Story.self])
     }
 }

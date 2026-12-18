@@ -26,7 +26,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - In-app OpenAI key: Settings (gear on Home), saved in the iPhone Keychain, with a connection test. S3 and S4 reuse it.
 - **Done when:** the same card shows a different sentence at each review.
 
-### S3 — Read: stories from my words (idea from using S1)
+### S3 — Read: stories from my words (idea from using S1) ✅
 - AI (OpenAI, live in the app) writes a short story or dialogue (~150 words) from words I marked known, plus 2–3 words I'm learning (~95% known).
 - I pick a setting (in-laws, verloskundige, gemeente, random) or let it choose.
 - Tap any word for its meaning; tapping a "known" word offers "Didn't know this one?" → moves it to review. This checks whether "known" marks hold up in context.

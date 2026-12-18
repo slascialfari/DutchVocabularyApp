@@ -12,6 +12,7 @@ struct RootView: View {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-openCheck") { return .check }
         if args.contains("-openReview") { return .review }
+        if args.contains("-openRead") { return .texts }
         return .home
     }()
 
@@ -26,8 +27,8 @@ struct RootView: View {
             Tab("Lessons", systemImage: "arrow.trianglehead.2.clockwise", value: AppTab.review) {
                 ReviewView()
             }
-            Tab("Texts", systemImage: "doc.text", value: AppTab.texts) {
-                PlaceholderScreen(title: "Texts", message: "Import Dutch texts and pin benchmarks (S4).")
+            Tab("Read", systemImage: "book", value: AppTab.texts) {
+                ReadView()
             }
             Tab("Progress", systemImage: "chart.bar", value: AppTab.progress) {
                 PlaceholderScreen(title: "Progress", message: "Your vocabulary and coverage over time.")
@@ -43,6 +44,21 @@ struct RootView: View {
                    let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty {
                     KeychainStore.saveKey(key)
                 }
+                // `-demoKnown`: mark the first 250 unchecked cards known and practise 3 learning words (Simulator only).
+                if ProcessInfo.processInfo.arguments.contains("-demoKnown") {
+                    var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
+                    first.fetchLimit = 260
+                    let batch = try context.fetch(first).filter { $0.status == .unseen }
+                    for (i, item) in batch.enumerated() {
+                        if i % 80 == 79 {
+                            item.applyCheck(.unknown, now: .now.addingTimeInterval(-86_400))
+                            item.applyReview(.almost, now: .now.addingTimeInterval(-86_400))
+                        } else {
+                            item.applyCheck(.known)
+                        }
+                    }
+                    try context.save()
+                }
                 // `-demoReview`: mark the first 12 cards "Don't know" so Review has content (Simulator only).
                 if ProcessInfo.processInfo.arguments.contains("-demoReview") {
                     var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
@@ -56,6 +72,8 @@ struct RootView: View {
                 // Write fresh sentences for today's reviews in the background.
                 let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
                 await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
+                // Keep one unread story ready in Read.
+                await StoryService.shared.prepareIfNeeded(context: context)
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }
@@ -77,5 +95,5 @@ private struct PlaceholderScreen: View {
 
 #Preview {
     RootView()
-        .modelContainer(for: [LearningItem.self, SavedText.self], inMemory: true)
+        .modelContainer(for: [LearningItem.self, SavedText.self, Story.self], inMemory: true)
 }

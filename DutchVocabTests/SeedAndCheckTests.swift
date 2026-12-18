@@ -7,7 +7,7 @@ import Testing
 struct SeedAndCheckTests {
     private func makeContext() throws -> ModelContext {
         let container = try ModelContainer(
-            for: LearningItem.self, SavedText.self,
+            for: LearningItem.self, SavedText.self, Story.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
         return ModelContext(container)
