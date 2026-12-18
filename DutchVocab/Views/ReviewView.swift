@@ -213,8 +213,10 @@ struct ReviewView: View {
     }
 
     private func loadQueue() {
-        queue = Array(LearningItem.dueQueue(in: context).prefix(lessonSize))
-        let toPrepare = queue
+        let due = LearningItem.dueQueue(in: context)
+        queue = Array(due.prefix(lessonSize))
+        // This lesson first, then the next one, so "Next lesson" never waits for sentences.
+        let toPrepare = Array(due.prefix(lessonSize * 2))
         Task { await sentences.prepare(toPrepare, context: context) }
         requeued = []
         index = 0
