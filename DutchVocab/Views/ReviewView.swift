@@ -1,0 +1,222 @@
+import SwiftData
+import SwiftUI
+
+/// S2: daily recognition reviews of items marked "Not sure" / "Don't know".
+struct ReviewView: View {
+    static let sessionSize = 20
+
+    @Environment(\.modelContext) private var context
+    @State private var queue: [LearningItem] = []
+    @State private var requeued: Set<String> = []
+    @State private var loaded = false
+    @State private var index = 0
+    @State private var revealed = false
+    @State private var reviewedCount = 0
+    @State private var speaker = Speaker()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    if !loaded {
+                        ProgressView()
+                    } else if queue.isEmpty {
+                        ContentUnavailableView(
+                            "Nothing to review",
+                            systemImage: "checkmark.circle",
+                            description: Text("Items you mark \"Not sure\" or \"Don't know\" in Check appear here.")
+                        )
+                    } else if index < queue.count {
+                        ProgressView(value: Double(index), total: Double(queue.count))
+                            .tint(.accent)
+                        reviewCard(queue[index])
+                        if revealed {
+                            answers(for: queue[index])
+                        } else {
+                            Button {
+                                withAnimation(.snappy) { revealed = true }
+                            } label: {
+                                Text("Show meaning")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .foregroundStyle(Color(.systemBackground))
+                                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 14))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    } else {
+                        summary
+                    }
+                }
+                .padding(20)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Review")
+            .toolbar {
+                if loaded, index < queue.count {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Text("\(index + 1) of \(queue.count)")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .onAppear {
+                // Reload when returning to the tab after a finished or empty session.
+                if !loaded || index >= queue.count { loadQueue() }
+            }
+        }
+    }
+
+    private func reviewCard(_ item: LearningItem) -> some View {
+        let example = item.reviewExample
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("WHAT DOES THIS MEAN?")
+                    .font(.caption.weight(.semibold))
+                    .tracking(0.8)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    speaker.speak(example?.dutch ?? item.dutch)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .frame(width: 44, height: 44)
+                        .background(Color(.secondarySystemBackground), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Play sentence")
+            }
+
+            if let example {
+                let highlighted = Self.highlight(item.dutch, in: example.dutch)
+                if highlighted == nil {
+                    Badge(text: item.dutch)
+                }
+                Text(highlighted ?? AttributedString(example.dutch))
+                    .font(.title2.weight(.medium))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(item.dutch).font(.largeTitle.bold())
+            }
+
+            if revealed {
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    (Text(item.dutch).bold() + Text(" — \(item.english)").foregroundStyle(.secondary))
+                        .font(.headline)
+                    if let example {
+                        Text(example.english)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 300, alignment: .topLeading)
+        .padding(22)
+        .background(.background, in: RoundedRectangle(cornerRadius: 24))
+    }
+
+    private func answers(for item: LearningItem) -> some View {
+        VStack(spacing: 8) {
+            Text("Did you know it?")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ForEach(ReviewAnswer.allCases, id: \.self) { answer in
+                    Button {
+                        record(answer, item)
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(answer.title).font(.subheadline.weight(.semibold))
+                            Text(item.previewLabel(for: answer)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color(.separator)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Done for now").font(.title2.bold())
+            Text("You reviewed \(reviewedCount) cards.")
+            let dueNow = dueItems().count
+            Text(dueNow > 0 ? "\(dueNow) more are due." : "Next items come back tomorrow or later.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            if dueNow > 0 {
+                Button {
+                    loadQueue()
+                } label: {
+                    Text("Review more")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.accent)
+            }
+        }
+        .card()
+    }
+
+    private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
+        item.applyReview(answer)
+        try? context.save()
+        reviewedCount += 1
+        // A missed item comes back once more at the end of this session.
+        if answer == .no, !requeued.contains(item.key) {
+            requeued.insert(item.key)
+            queue.append(item)
+        }
+        revealed = false
+        withAnimation(.snappy) { index += 1 }
+    }
+
+    private func dueItems() -> [LearningItem] {
+        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
+        return all
+            .filter { $0.isDue() }
+            .sorted { ($0.dueDate ?? .distantPast, $0.checkOrder) < ($1.dueDate ?? .distantPast, $1.checkOrder) }
+    }
+
+    private func loadQueue() {
+        queue = Array(dueItems().prefix(Self.sessionSize))
+        requeued = []
+        index = 0
+        revealed = false
+        reviewedCount = 0
+        loaded = true
+    }
+
+    /// Highlights the item inside the sentence, ignoring case, accents and a leading article.
+    /// Returns nil when the item doesn't appear literally (e.g. an inflected form).
+    static func highlight(_ item: String, in sentence: String) -> AttributedString? {
+        var target = item
+        for article in ["de ", "het ", "een "] where target.lowercased().hasPrefix(article) {
+            target = String(target.dropFirst(article.count))
+        }
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        // Find a whole-word match ("zin" in "geen zin", not in "zingen").
+        var searchStart = sentence.startIndex
+        var found: Range<String.Index>?
+        while let r = sentence.range(of: target, options: options, range: searchStart..<sentence.endIndex) {
+            let beforeOK = r.lowerBound == sentence.startIndex || !sentence[sentence.index(before: r.lowerBound)].isLetter
+            let afterOK = r.upperBound == sentence.endIndex || !sentence[r.upperBound].isLetter
+            if beforeOK && afterOK { found = r; break }
+            searchStart = r.upperBound
+        }
+        guard let range = found else { return nil }
+        var result = AttributedString(sentence)
+        if let lower = AttributedString.Index(range.lowerBound, within: result),
+           let upper = AttributedString.Index(range.upperBound, within: result) {
+            result[lower..<upper].foregroundColor = .accentDeep
+            result[lower..<upper].backgroundColor = .accentTint
+            result[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return result
+    }
+}

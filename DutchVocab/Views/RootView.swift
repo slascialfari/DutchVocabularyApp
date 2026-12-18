@@ -7,19 +7,24 @@ enum AppTab: Hashable {
 
 struct RootView: View {
     @Environment(\.modelContext) private var context
-    /// `-openCheck` launch argument opens the Check tab directly (used for Simulator screenshots).
-    @State private var tab: AppTab = ProcessInfo.processInfo.arguments.contains("-openCheck") ? .check : .home
+    /// `-openCheck` / `-openReview` launch arguments open that tab directly (used for Simulator screenshots).
+    @State private var tab: AppTab = {
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-openCheck") { return .check }
+        if args.contains("-openReview") { return .review }
+        return .home
+    }()
 
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                HomeView(openCheck: { tab = .check })
+                HomeView(openCheck: { tab = .check }, openReview: { tab = .review })
             }
             Tab("Check", systemImage: "rectangle.on.rectangle", value: AppTab.check) {
                 CheckView()
             }
             Tab("Review", systemImage: "arrow.trianglehead.2.clockwise", value: AppTab.review) {
-                PlaceholderScreen(title: "Review", message: "Daily spaced-repetition reviews (S2).")
+                ReviewView()
             }
             Tab("Texts", systemImage: "doc.text", value: AppTab.texts) {
                 PlaceholderScreen(title: "Texts", message: "Import Dutch texts and pin benchmarks (S4).")
@@ -32,6 +37,17 @@ struct RootView: View {
         .task {
             do {
                 try SeedImporter.importIfNeeded(into: context)
+                #if DEBUG
+                // `-demoReview`: mark the first 12 cards "Don't know" so Review has content (Simulator only).
+                if ProcessInfo.processInfo.arguments.contains("-demoReview") {
+                    var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
+                    first.fetchLimit = 12
+                    for item in try context.fetch(first) where item.status == .unseen {
+                        item.applyCheck(.unknown, now: .now.addingTimeInterval(-60))
+                    }
+                    try context.save()
+                }
+                #endif
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }

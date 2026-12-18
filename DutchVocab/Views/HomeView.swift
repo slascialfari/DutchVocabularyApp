@@ -3,17 +3,42 @@ import SwiftUI
 
 struct HomeView: View {
     var openCheck: () -> Void
+    var openReview: () -> Void
 
     @Query private var items: [LearningItem]
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
-    private var known: Int { items.filter { $0.status == .known || $0.status == .mastered }.count }
+    private var due: Int { items.filter { $0.isDue() }.count }
+    private var known: Int { items.filter { $0.status == .known }.count }
+    private var mastered: Int { items.filter { $0.status == .mastered }.count }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        sectionTitle("Today's review")
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(due)").font(.system(size: 44, weight: .bold))
+                            Text(due == 1 ? "card due" : "cards due").foregroundStyle(.secondary)
+                        }
+                        if due > 0 {
+                            Button(action: openReview) {
+                                Text("Start review")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.accent)
+                        } else {
+                            Text(learning == 0 ? "Mark words \"Not sure\" or \"Don't know\" in Check to start reviewing." : "All done for now. Next cards come back later.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .card()
+
                     VStack(alignment: .leading, spacing: 12) {
                         sectionTitle("Map your vocabulary")
                         Text("Checked **\(checked)** of \(items.count) words & expressions")
@@ -24,7 +49,7 @@ struct HomeView: View {
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.bordered)
                         .tint(.accent)
                     }
                     .card()
@@ -33,11 +58,9 @@ struct HomeView: View {
                         sectionTitle("Your vocabulary")
                         HStack(spacing: 24) {
                             stat(known, "Known")
-                            stat(learning, "To learn")
+                            stat(learning, "Learning")
+                            stat(mastered, "Mastered")
                         }
-                        Text("Daily reviews of the items to learn arrive in the next update.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
                     }
                     .card()
                 }

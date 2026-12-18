@@ -8,19 +8,24 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Xcode SwiftUI project, SwiftData model for `LearningItem` (word or expression) and its review state, git repo.
 - **Done when:** the app runs on simulator and iPhone with an empty home screen.
 
-### S1 — Know / don't know check ✅ (built 18 Dec: 600 words + 1,220 expressions = 1,820 cards; awaiting test on iPhone)
+### S1 — Know / don't know check ✅ (18 Dec: 600 words + 1,220 expressions = 1,820 cards; tried on iPhone, "experience is ok")
 - Bundle a seed deck: about 1,500 frequent words plus their common expressions, each with an English gloss, 3 example sentences and a CEFR level (A1–C1; frequency plus AI judgement, so easy-word expressions like *ik heb er zin in* are graded correctly). Generated once with an OpenAI script, prioritising family and daily-life topics.
 - Flashcards in frequency order: tap the card to reveal the translation (tap again to hide), optional "Show in a sentence", then mark Know it / Not sure / Don't know.
 - **Done when:** I can map 100 items in about 5 minutes and see counts per status.
 
-### S2 — Spaced repetition reviews (recognition)
-- Daily queue from "don't know" and "not sure" items, capped to fit 5–10 minutes.
+### S2 — Spaced repetition reviews (recognition) ✅ (built 18 Dec; awaiting test on iPhone)
+- Daily queue from "don't know" and "not sure" items, 20 cards per session ("Review more" if more are due). A "No" comes back once more at the end of the session.
+- Gaps on "Yes": 3 → 8 → 20 → 50 days, then mastered (60+ days). "Almost": tomorrow, then +20%. Example sentences rotate between reviews.
 - Card shows a Dutch example sentence with the item highlighted → tap to reveal meaning → "Did you know it?" No / Almost / Yes. Each button shows when the item comes back; the gaps grow with each Yes. Three answers, not Anki's four, because four was unclear in the prototype.
 - **Done when:** I can do a daily review and items come back on a schedule.
 
-### S3 — Audio
-- Play each item and sentence in Dutch. Start with the built-in iOS voice.
-- **Done when:** every card has a play button and can auto-play.
+### S3 — Read: stories from my words (idea from using S1)
+- AI (OpenAI, live in the app) writes a short story or dialogue (~150 words) from words I marked known, plus 2–3 words I'm learning (~95% known).
+- I pick a setting (in-laws, verloskundige, gemeente, random) or let it choose.
+- Tap any word for its meaning; tapping a "known" word offers "Didn't know this one?" → moves it to review. This checks whether "known" marks hold up in context.
+- Read-aloud button; optional 2 comprehension questions.
+- Needs the in-app OpenAI key setup (Settings screen, key in the iPhone Keychain); S4 reuses it.
+- **Done when:** I can generate a story from my known words, read it, look up words, and flag words I didn't actually know.
 
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
@@ -35,10 +40,10 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** after a run of "No" answers, the next session introduces noticeably easier items, and the setting overrides it.
 
 ## Later
+- Audio auto-play and better voices (basic Dutch audio already shipped in S1).
 - iOS Share Sheet: share an article from Safari, or text from any app, straight into the app.
 - Import from a URL (fetch the article text automatically).
 - Fresh AI-generated sentences at review time, so I don't memorise one card.
-- Short stories built from known vocabulary.
 - Separate listening-recognition track.
 - Fake words in the assessment.
 - Active recall (English → Dutch).
