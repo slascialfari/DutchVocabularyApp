@@ -71,6 +71,9 @@ final class LearningItem {
     var nextExample: GeneratedExample? = nil
     /// Sentences already shown in reviews, so new ones differ.
     var pastSentences: [String] = []
+    /// First and latest lesson practice (used by the daily lesson plan).
+    var firstReviewedAt: Date? = nil
+    var lastReviewedAt: Date? = nil
 
     // Spaced repetition state (used from S2).
     var dueDate: Date?

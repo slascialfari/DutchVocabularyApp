@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var status: String?
     @State private var testing = false
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
+    @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
 
     var body: some View {
         Form {
@@ -14,10 +15,13 @@ struct SettingsView: View {
                 Picker("Cards per lesson", selection: $lessonSize) {
                     ForEach(LessonSettings.options, id: \.self) { Text("\($0)").tag($0) }
                 }
+                Picker("New cards per day", selection: $newPerDay) {
+                    ForEach(LessonSettings.newPerDayOptions, id: \.self) { Text("\($0)").tag($0) }
+                }
             } header: {
                 Text("Lessons")
             } footer: {
-                Text("About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson.")
+                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards from Check. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow.")
             }
 
             Section {

@@ -54,8 +54,8 @@ struct RootView: View {
                 }
                 #endif
                 // Write fresh sentences for today's reviews in the background.
-                let due = Array(LearningItem.dueQueue(in: context).prefix(LessonSettings.size * 2))
-                await SentenceService.shared.prepare(due, context: context)
+                let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
+                await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }

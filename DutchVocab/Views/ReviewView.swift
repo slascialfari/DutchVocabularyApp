@@ -11,6 +11,7 @@ struct ReviewView: View {
     @State private var loaded = false
     @State private var index = 0
     @State private var revealed = false
+    @State private var isExtra = false
     @State private var speaker = Speaker()
     private let sentences = SentenceService.shared
 
@@ -21,11 +22,7 @@ struct ReviewView: View {
                     if !loaded {
                         ProgressView()
                     } else if queue.isEmpty {
-                        ContentUnavailableView(
-                            "Nothing to review",
-                            systemImage: "checkmark.circle",
-                            description: Text("Items you mark \"Not sure\" or \"Don't know\" in Check appear here.")
-                        )
+                        nothingPlanned
                     } else if index < queue.count {
                         ProgressView(value: Double(index), total: Double(queue.count))
                             .tint(.accent)
@@ -56,7 +53,7 @@ struct ReviewView: View {
                 .padding(20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle("Lesson")
+            .navigationTitle(isExtra ? "Extra lesson" : "Lesson")
             .toolbar {
                 if loaded, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -164,26 +161,52 @@ struct ReviewView: View {
                 resultStat(tally.almost, "Almost")
                 resultStat(tally.missed, "Missed")
             }
-            let dueNow = LearningItem.dueQueue(in: context).count
-            let lessonsLeft = LessonSettings.lessons(for: dueNow, size: lessonSize)
-            Text(dueNow > 0
-                 ? "\(dueNow) cards left today, about \(lessonsLeft) more \(lessonsLeft == 1 ? "lesson" : "lessons")."
-                 : "All done for today. Next cards come back tomorrow or later.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            if dueNow > 0 {
-                Button {
-                    loadQueue()
-                } label: {
-                    Text("Next lesson")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.accent)
+            let plan = LessonPlanner.today(in: context)
+            let lessonsLeft = plan.lessons(size: lessonSize).count
+            if lessonsLeft > 0 {
+                Text("\(lessonsLeft) more \(lessonsLeft == 1 ? "lesson" : "lessons") planned for today.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                primaryButton("Next lesson") { loadQueue() }
+            } else {
+                doneText(plan)
             }
         }
         .card()
+    }
+
+    /// Shown when today's plan has no lesson left.
+    private var nothingPlanned: some View {
+        let plan = LessonPlanner.today(in: context)
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("All done for today").font(.title2.bold())
+            doneText(plan)
+        }
+        .card()
+    }
+
+    @ViewBuilder
+    private func doneText(_ plan: DailyPlan) -> some View {
+        if !plan.extraNew.isEmpty {
+            Text("\(plan.extraNew.count) new words are waiting beyond today's limit of \(LessonSettings.newPerDay). They'll come in over the next days, or you can start them now.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            primaryButton("Extra lesson") { loadQueue(extra: true) }
+        } else {
+            Text("Today's plan is finished. Cards come back when they're due, or mark new words in Check.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.accent)
     }
 
     private func resultStat(_ value: Int, _ label: String) -> some View {
@@ -212,11 +235,14 @@ struct ReviewView: View {
         withAnimation(.snappy) { index += 1 }
     }
 
-    private func loadQueue() {
-        let due = LearningItem.dueQueue(in: context)
-        queue = Array(due.prefix(lessonSize))
+    /// Starts the next lesson from today's plan (or an extra lesson of waiting new cards).
+    private func loadQueue(extra: Bool = false) {
+        let plan = LessonPlanner.today(in: context)
+        let lessons = extra ? DailyPlan.split(plan.extraNew, size: lessonSize) : plan.lessons(size: lessonSize)
+        queue = lessons.first ?? []
+        isExtra = extra && !queue.isEmpty
         // This lesson first, then the next one, so "Next lesson" never waits for sentences.
-        let toPrepare = Array(due.prefix(lessonSize * 2))
+        let toPrepare = lessons.prefix(2).flatMap { $0 }
         Task { await sentences.prepare(toPrepare, context: context) }
         requeued = []
         index = 0

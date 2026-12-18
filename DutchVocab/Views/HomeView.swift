@@ -7,10 +7,11 @@ struct HomeView: View {
 
     @Query private var items: [LearningItem]
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
+    @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
-    private var due: Int { items.filter { $0.isDue() }.count }
+    private var plan: DailyPlan { LessonPlanner.plan(items, newPerDay: newPerDay) }
     private var known: Int { items.filter { $0.status == .known }.count }
     private var mastered: Int { items.filter { $0.status == .mastered }.count }
 
@@ -19,16 +20,17 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
-                        sectionTitle("Today's review")
+                        let plan = self.plan
+                        let lessons = plan.lessons(size: lessonSize).count
+                        sectionTitle("Today")
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(due)").font(.system(size: 44, weight: .bold))
-                            Text(due == 1 ? "card due" : "cards due").foregroundStyle(.secondary)
-                            if due > 0 {
-                                let lessons = LessonSettings.lessons(for: due, size: lessonSize)
-                                Text("· \(lessons) \(lessons == 1 ? "lesson" : "lessons")").foregroundStyle(.secondary)
-                            }
+                            Text("\(lessons)").font(.system(size: 44, weight: .bold))
+                            Text(lessons == 1 ? "lesson" : "lessons").foregroundStyle(.secondary)
                         }
-                        if due > 0 {
+                        if lessons > 0 {
+                            Text("\(plan.cardCount) cards: \(plan.reviews.count) to review, \(plan.new.count) new")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
                             Button(action: openReview) {
                                 Text("Start lesson")
                                     .font(.headline)
@@ -42,7 +44,11 @@ struct HomeView: View {
                                     .foregroundStyle(.secondary)
                             }
                         } else {
-                            Text(learning == 0 ? "Mark words \"Not sure\" or \"Don't know\" in Check to start reviewing." : "All done for now. Next cards come back later.")
+                            Text(learning == 0
+                                 ? "Mark words \"Not sure\" or \"Don't know\" in Check to start your lessons."
+                                 : plan.extraNew.isEmpty
+                                    ? "All done for today. Cards come back when they're due."
+                                    : "All done for today. \(plan.extraNew.count) new words are waiting; an extra lesson is available in Lessons.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }

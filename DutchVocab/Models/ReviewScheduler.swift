@@ -19,6 +19,15 @@ enum LessonSettings {
     static let storageKey = "lessonSize"
     static let options = [5, 10, 15, 20, 30]
     static let defaultSize = 10
+
+    static let newPerDayKey = "newPerDay"
+    static let newPerDayOptions = [5, 10, 20, 30, 50]
+    static let defaultNewPerDay = 20
+
+    static var newPerDay: Int {
+        let stored = UserDefaults.standard.integer(forKey: newPerDayKey)
+        return newPerDayOptions.contains(stored) ? stored : defaultNewPerDay
+    }
     /// A missed card comes back after this many other cards in the same lesson.
     static let requeueGap = 3
 
@@ -74,6 +83,8 @@ extension LearningItem {
             pastSentences = Array((pastSentences + [shown]).suffix(8))
         }
         nextExample = nil
+        if firstReviewedAt == nil { firstReviewedAt = now }
+        lastReviewedAt = now
         let next = ReviewScheduler.nextInterval(after: answer, interval: intervalDays)
         switch answer {
         case .no:
@@ -91,6 +102,11 @@ extension LearningItem {
         status = next >= ReviewScheduler.masteredDays ? .mastered : .learning
     }
 
+    /// Practised in a lesson at least once (older data has no dates, so also look at the schedule).
+    var hasBeenReviewed: Bool {
+        firstReviewedAt != nil || repetitions > 0 || lapses > 0 || intervalDays > 0
+    }
+
     func isDue(at date: Date = .now) -> Bool {
         status == .learning && (dueDate ?? .distantPast) <= date
     }
@@ -105,14 +121,6 @@ extension LearningItem {
         let pool = examples.count > 1 ? Array(examples.dropFirst()) : examples
         let pick = pool[(repetitions + lapses) % pool.count]
         return ReviewSentence(dutch: pick.dutch, english: pick.english, target: dutch, isFresh: false)
-    }
-
-    /// Cards due now, oldest first, in check order.
-    static func dueQueue(in context: ModelContext, now: Date = .now) -> [LearningItem] {
-        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
-        return all
-            .filter { $0.isDue(at: now) }
-            .sorted { ($0.dueDate ?? .distantPast, $0.checkOrder) < ($1.dueDate ?? .distantPast, $1.checkOrder) }
     }
 }
 
