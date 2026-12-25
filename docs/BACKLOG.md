@@ -58,6 +58,12 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** tapping an unknown word in a lesson sentence shows its meaning and can add it.
 - Later: the same from other apps (share sheet) — see Later.
 
+### S8 — Quick placement test ✅
+- Home → "Quick placement test · 5 min" (shown while 200+ cards are unchecked). 40 cards: 5 from each of 8 frequency bands of the unchecked cards, easy to rare; Know it / Don't know (optional Show meaning).
+- Passed bands (≥3 of 5 known, scanning from the most common, stopping at the first weak band) are marked known as a claim ("not proven yet"); spot checks verify them over the coming weeks. Answered cards get their answer; the rest stays in Check.
+- The result is shown first; nothing changes until **Apply**.
+- **Done when:** the test runs from Home, shows the estimate, and Apply updates Check, Home and the map.
+
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
 - On import: give the text a name, a type (Easy Dutch / News / Message / Letter / Other) and optionally **pin it as a benchmark**.

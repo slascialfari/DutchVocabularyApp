@@ -6,6 +6,7 @@ struct HomeView: View {
     var openReview: () -> Void
 
     @Query private var items: [LearningItem]
+    @State private var showPlacement = ProcessInfo.processInfo.arguments.contains("-openPlacement")
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
     @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
@@ -69,6 +70,20 @@ struct HomeView: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(.accent)
+                        // Worth it while a big part of the list is unchecked.
+                        if items.count - checked > 200 {
+                            Button {
+                                showPlacement = true
+                            } label: {
+                                Label("Quick placement test · 5 min", systemImage: "wand.and.stars")
+                                    .font(.subheadline.weight(.semibold))
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .tint(.accent)
+                            Text("Skip the words you already know: about 40 cards from easy to rare.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .card()
 
@@ -86,6 +101,7 @@ struct HomeView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Goedemorgen")
+            .sheet(isPresented: $showPlacement) { PlacementView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
