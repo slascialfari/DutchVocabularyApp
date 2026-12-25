@@ -13,6 +13,7 @@ struct RootView: View {
         if args.contains("-openCheck") { return .check }
         if args.contains("-openReview") { return .review }
         if args.contains("-openRead") { return .texts }
+        if args.contains("-openProgress") { return .progress }
         return .home
     }()
 
@@ -31,7 +32,7 @@ struct RootView: View {
                 ReadView()
             }
             Tab("Progress", systemImage: "chart.bar", value: AppTab.progress) {
-                PlaceholderScreen(title: "Progress", message: "Your vocabulary and coverage over time.")
+                KnowledgeMapView()
             }
         }
         .tint(.accent)
@@ -60,6 +61,27 @@ struct RootView: View {
                     }
                     try context.save()
                 }
+                // `-demoMap`: a varied history over the first 1,000 cards, for the progress map (Simulator only).
+                if ProcessInfo.processInfo.arguments.contains("-demoMap") {
+                    var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
+                    first.fetchLimit = 1000
+                    let day: TimeInterval = 86_400
+                    for item in try context.fetch(first) where item.status == .unseen {
+                        let ago = { (days: Double) in Date.now.addingTimeInterval(-days * day) }
+                        switch ReviewScheduler.stableHash(item.key) % 10 {
+                        case 0, 1, 2: item.applyCheck(.known, now: ago(5))                      // not proven yet
+                        case 3, 4: item.applyCheck(.known, now: ago(60)); item.applyReview(.yes, now: ago(20))
+                        case 5: item.applyCheck(.unknown, now: ago(3))                          // not known
+                        case 6: item.applyCheck(.unknown, now: ago(10)); item.applyReview(.almost, now: ago(9))
+                        case 7: item.applyCheck(.unknown, now: ago(3)); item.applyReview(.yes, now: ago(1))
+                        case 8:
+                            item.applyCheck(.known, now: ago(200)); item.applyReview(.yes, now: ago(150))
+                            item.applyReview(.yes, now: ago(100))
+                        default: item.applyCheck(.unknown, now: ago(2)); item.applyReview(.no, now: ago(1))
+                        }
+                    }
+                    try context.save()
+                }
                 // `-demoReview`: mark the first 12 cards "Don't know" so Review has content (Simulator only).
                 if ProcessInfo.processInfo.arguments.contains("-demoReview") {
                     var first = FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)])
@@ -80,18 +102,6 @@ struct RootView: View {
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }
-        }
-    }
-}
-
-private struct PlaceholderScreen: View {
-    let title: String
-    let message: String
-
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView(title, systemImage: "hammer", description: Text(message))
-                .navigationTitle(title)
         }
     }
 }

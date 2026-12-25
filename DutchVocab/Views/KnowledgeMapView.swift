@@ -1,0 +1,286 @@
+import SwiftData
+import SwiftUI
+
+/// M1: the Progress tab. Every card is one dot, coloured by how well it's known,
+/// grouped into regions by the chosen lens. Switching lens animates the dots to their new places.
+struct KnowledgeMapView: View {
+    @Query(sort: \LearningItem.checkOrder) private var items: [LearningItem]
+    @State private var lens: MapLens = {
+        #if DEBUG
+        // Simulator only: `-mapLens type` opens the map on another lens.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-mapLens"), i + 1 < args.count, let lens = MapLens(rawValue: args[i + 1]) {
+            return lens
+        }
+        #endif
+        return .level
+    }()
+    @State private var width: CGFloat = 0
+    @State private var fromLayout: MapLayout?
+    @State private var progress: Double = 1
+    @State private var selected: MapRegion?
+
+    var body: some View {
+        let regions = KnowledgeMap.regions(items, lens: lens)
+        let layout = MapLayout(regions: regions, width: width)
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    overview
+                    Picker("Group by", selection: $lens) {
+                        ForEach(MapLens.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    Color.clear
+                        .frame(height: 0)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+
+                    if width > 0 {
+                        DotField(from: fromLayout ?? layout, to: layout, progress: progress)
+                            .frame(height: max(fromLayout?.height ?? 0, layout.height))
+                            .contentShape(Rectangle())
+                            .onTapGesture(coordinateSpace: .local) { point in
+                                if let id = layout.region(at: point) {
+                                    selected = regions.first { $0.id == id }
+                                }
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(regions.map { "\($0.title): \(Int(($0.greenShare * 100).rounded())) percent known" }
+                                .joined(separator: ". "))
+                    }
+                    Text("Tap a region to see its words.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(20)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Progress")
+            .onChange(of: lens) { old, _ in
+                // Start from where the dots are now, then glide to the new regions.
+                fromLayout = MapLayout(regions: KnowledgeMap.regions(items, lens: old), width: width)
+                progress = 0
+                Task { @MainActor in
+                    withAnimation(.easeInOut(duration: 1.0)) { progress = 1 }
+                }
+            }
+            #if DEBUG
+            .task {
+                // Simulator only: `-openRegion` shows the first region's sheet.
+                if ProcessInfo.processInfo.arguments.contains("-openRegion") {
+                    try? await Task.sleep(for: .seconds(1))
+                    selected = KnowledgeMap.regions(items, lens: lens).first
+                }
+            }
+            #endif
+            .sheet(item: $selected) { region in
+                RegionSheet(region: region, items: items)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+    }
+
+    /// Totals and the colour legend.
+    private var overview: some View {
+        let states = items.map { $0.mapState() }
+        let green = states.filter(\.isGreen).count
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("\(green)").font(.largeTitle.bold())
+                Text("of \(items.count) cards known")
+                    .foregroundStyle(.secondary)
+            }
+            LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
+                      alignment: .leading, spacing: 8) {
+                ForEach(MapState.allCases, id: \.self) { state in
+                    LegendRow(state: state, count: states.filter { $0 == state }.count)
+                }
+            }
+        }
+        .card()
+    }
+}
+
+private struct LegendRow: View {
+    let state: MapState
+    let count: Int
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle().fill(state.color).frame(width: 10, height: 10)
+            Text(state.label).font(.subheadline)
+            Text("\(count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        }
+    }
+}
+
+// MARK: - Layout
+
+/// Where every dot and region label goes, for one lens and screen width.
+struct MapLayout {
+    static let dot: CGFloat = 5
+    static let pitch: CGFloat = 7
+    static let headerHeight: CGFloat = 42
+    static let regionGap: CGFloat = 22
+
+    struct Label {
+        let id: String
+        let title: String
+        let detail: String
+        let origin: CGPoint
+    }
+
+    private(set) var positions: [String: CGPoint] = [:]
+    /// Keys in reading order (top-left first), for the staggered animation.
+    private(set) var order: [String] = []
+    private(set) var states: [String: MapState] = [:]
+    private(set) var labels: [Label] = []
+    private(set) var frames: [(id: String, rect: CGRect)] = []
+    private(set) var height: CGFloat = 0
+
+    init(regions: [MapRegion], width: CGFloat) {
+        guard width > 0 else { return }
+        let columns = max(1, Int((width + (Self.pitch - Self.dot)) / Self.pitch))
+        var y: CGFloat = 0
+        for region in regions {
+            let known = region.dots.filter { $0.state.isGreen }.count
+            labels.append(Label(
+                id: region.id,
+                title: region.title,
+                detail: "\(known) of \(region.dots.count) known · \(Int((region.greenShare * 100).rounded()))%",
+                origin: CGPoint(x: 0, y: y)))
+            let top = y
+            y += Self.headerHeight
+            for (i, dot) in region.dots.enumerated() {
+                let col = i % columns, row = i / columns
+                positions[dot.key] = CGPoint(x: CGFloat(col) * Self.pitch + Self.dot / 2,
+                                             y: y + CGFloat(row) * Self.pitch + Self.dot / 2)
+                states[dot.key] = dot.state
+                order.append(dot.key)
+            }
+            let rows = (region.dots.count + columns - 1) / columns
+            y += CGFloat(rows) * Self.pitch
+            frames.append((region.id, CGRect(x: 0, y: top, width: width, height: y - top)))
+            y += Self.regionGap
+        }
+        height = max(0, y - Self.regionGap)
+    }
+
+    func region(at point: CGPoint) -> String? {
+        frames.first { $0.rect.insetBy(dx: 0, dy: -Self.regionGap / 2).contains(point) }?.id
+    }
+}
+
+// MARK: - Drawing
+
+/// All dots in one Canvas (thousands of separate views would be slow). Animating `progress`
+/// moves each dot from its old place to its new one, slightly staggered so they flow.
+private struct DotField: View, Animatable {
+    let from: MapLayout
+    let to: MapLayout
+    var progress: Double
+
+    nonisolated var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    var body: some View {
+        Canvas { context, _ in
+            let total = Double(max(to.positions.count, 1))
+            var paths: [MapState: Path] = [:]
+            var index = 0.0
+            for key in to.order {
+                guard let end = to.positions[key] else { continue }
+                let start = from.positions[key] ?? end
+                let delay = 0.3 * index / total
+                let t = Self.ease(min(1, max(0, (progress - delay) / 0.7)))
+                let point = CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+                let state = to.states[key] ?? .unseen
+                let r = MapLayout.dot / 2
+                paths[state, default: Path()].addEllipse(in: CGRect(x: point.x - r, y: point.y - r,
+                                                                    width: MapLayout.dot, height: MapLayout.dot))
+                index += 1
+            }
+            for (state, path) in paths {
+                context.fill(path, with: .color(state.color))
+            }
+
+            // Labels: the old ones fade out, the new ones fade in.
+            if progress < 1 {
+                drawLabels(from.labels, in: &context, opacity: max(0, 1 - progress * 2))
+            }
+            drawLabels(to.labels, in: &context, opacity: progress < 1 ? max(0, progress * 2 - 1) : 1)
+        }
+    }
+
+    private func drawLabels(_ labels: [MapLayout.Label], in context: inout GraphicsContext, opacity: Double) {
+        guard opacity > 0 else { return }
+        context.opacity = opacity
+        for label in labels {
+            context.draw(Text(label.title).font(.subheadline.weight(.semibold)),
+                         at: label.origin, anchor: .topLeading)
+            context.draw(Text(label.detail).font(.caption).foregroundStyle(.secondary),
+                         at: CGPoint(x: label.origin.x, y: label.origin.y + 19), anchor: .topLeading)
+        }
+        context.opacity = 1
+    }
+
+    private static func ease(_ t: Double) -> Double { t * t * (3 - 2 * t) }
+}
+
+extension MapState {
+    var color: Color {
+        switch self {
+        case .solid: Color(red: 0x15 / 255, green: 0x80 / 255, blue: 0x3D / 255)
+        case .known: Color(red: 0x22 / 255, green: 0xC5 / 255, blue: 0x5E / 255)
+        case .likely: Color(red: 0x9B / 255, green: 0xE8 / 255, blue: 0xB4 / 255)
+        case .fading: Color(red: 0xEA / 255, green: 0xB3 / 255, blue: 0x08 / 255)
+        case .notKnown: Color(red: 0xDC / 255, green: 0x26 / 255, blue: 0x26 / 255)
+        case .unseen: Color(.systemGray4)
+        }
+    }
+}
+
+// MARK: - Region detail
+
+private struct RegionSheet: View {
+    let region: MapRegion
+    let items: [LearningItem]
+
+    var body: some View {
+        let byKey = Dictionary(items.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        NavigationStack {
+            List {
+                Section {
+                    Text("\(Int((region.greenShare * 100).rounded()))% known · \(region.dots.count) cards")
+                        .font(.headline)
+                    ForEach(MapState.allCases, id: \.self) { state in
+                        let n = region.count(state)
+                        if n > 0 { LegendRow(state: state, count: n) }
+                    }
+                }
+                ForEach(MapState.allCases, id: \.self) { state in
+                    let keys = region.dots.filter { $0.state == state }.map(\.key)
+                    if !keys.isEmpty {
+                        Section(state.label) {
+                            ForEach(keys, id: \.self) { key in
+                                if let item = byKey[key] {
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text(item.dutch).font(.body.weight(.medium))
+                                        Spacer()
+                                        Text(item.english).font(.subheadline).foregroundStyle(.secondary)
+                                            .multilineTextAlignment(.trailing)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(region.title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+}

@@ -65,7 +65,7 @@ New cards from imports or "Add to my lessons" are assigned in the app with one s
 
 | Slice | What I'd see | Notes |
 |---|---|---|
-| **M1 Map v0** | Progress tab: dots for all cards, Level / Type / Frequency lenses with animated switching, colours from the S6 schedule | no AI, all data already there; proves the visual and the performance |
+| **M1 Map v0** ✅ | Progress tab: dots for all cards, Level / Type / Frequency lenses with animated switching, colours from the S6 schedule | no AI, all data already there; proves the visual and the performance |
 | **M2 Meaning regions** | Meaning and Word family lenses, region labels | offline AI pass + review page |
 | **M3 Region sheet + practise** | tap region → counts, list, Practise this region; Focus region | reuses the lesson code |
 | **M5 Benchmark lens** | one region per pinned text | after S4 Import |

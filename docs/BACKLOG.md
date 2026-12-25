@@ -44,6 +44,13 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** a lesson shows spot checks with a badge, the summary reports them, and the tests cover the new schedule and plan.
 - Next (not built): memory hooks for sticky words (AI), lighter green for "said known, never tested" on the map.
 
+### M1 — Progress map v0 ✅
+- Progress tab: one dot per card, coloured Solid / Known / Not proven yet / Fading / Not known / Not seen (from the S6 schedule), with a legend and totals.
+- Group by Level, Type or Frequency; switching animates the dots to their new regions. Inside a region, dots run best-known first, so each region reads as a bar.
+- Tap a region: its counts by colour and its words.
+- **Done when:** the tab shows every card as a dot in the right colour, regions per lens, and a region sheet.
+- Next: M2 meaning regions (AI themes), M3 practise a region. See `docs/PROGRESS_MAP.md`.
+
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
 - On import: give the text a name, a type (Easy Dutch / News / Message / Letter / Other) and optionally **pin it as a benchmark**.
