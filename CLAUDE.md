@@ -26,5 +26,5 @@ Seed content: `python3 scripts/generate_seed.py --sample 50` (OpenAI key from th
 ## Product rules
 - Learning items include expressions, separable verbs and particles, not just words.
 - Levels (CEFR) belong to items, not the learner.
-- Reviews are recognition first: "Did you know it?" No / Almost / Yes.
+- Reviews are recognition first: "Did you know it?" No / Kinda / Got it. Nothing leaves the rotation: known words get spot checks.
 - No streaks or XP; progress = benchmark text coverage.

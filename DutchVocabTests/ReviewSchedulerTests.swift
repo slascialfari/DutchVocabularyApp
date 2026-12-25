@@ -88,4 +88,78 @@ struct LessonSettingsTests {
         #expect(LessonSettings.lessons(for: 34, size: 10) == 4)
         #expect(LessonSettings.lessons(for: 3, size: 5) == 1)
     }
+
+}
+
+struct FadingTests {
+    private func item() -> LearningItem {
+        let item = LearningItem(key: "zin", dutch: "de zin", english: "sentence", kind: .word, cefr: "A2", frequencyRank: 1)
+        item.applyCheck(.unknown, now: Date(timeIntervalSince1970: 0))
+        return item
+    }
+
+    // MARK: S6 — everything fades, known words get tested
+
+    @Test func kindaClimbsAShortLadder() {
+        let it = item()
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        var gaps: [Double] = []
+        for _ in 0..<5 {
+            it.applyReview(.almost, now: now)
+            gaps.append(it.intervalDays)
+        }
+        #expect(gaps == [1, 2, 4, 8, 8])
+    }
+
+    @Test func kindaHalvesALongGap() {
+        #expect(ReviewScheduler.nextInterval(after: .almost, interval: 50) == 25)
+        #expect(ReviewScheduler.nextInterval(after: .almost, interval: 10) == 8)
+    }
+
+    @Test func labelsAreNoKindaGotIt() {
+        #expect(ReviewAnswer.allCases.map(\.title) == ["No", "Kinda", "Got it"])
+    }
+
+    @Test func spotCheckConfirmedStaysKnown() {
+        let it = LearningItem(key: "ja", dutch: "ja", english: "yes", kind: .word, cefr: "A1", frequencyRank: 1)
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        it.applyCheck(.known, now: now)
+        #expect(it.isSpotCheck)
+        #expect(it.isDue(at: it.dueDate!))
+        it.applyReview(.yes, now: it.dueDate!)
+        #expect(it.isSpotCheck)   // still known (or already mastered for a long first gap)
+        #expect(it.intervalDays > 30)
+        it.applyReview(.yes, now: it.dueDate!)
+        #expect(it.status == .mastered)
+        // Mastered words still come back.
+        #expect(it.isDue(at: it.dueDate!))
+    }
+
+    @Test func shakySpotCheckGoesBackToLearning() {
+        let kinda = LearningItem(key: "a", dutch: "a", english: "a", kind: .word, cefr: "A1", frequencyRank: 1)
+        kinda.applyCheck(.known)
+        kinda.applyReview(.almost)
+        #expect(kinda.status == .learning)
+        #expect(kinda.intervalDays >= 7 && kinda.intervalDays <= 18) // half of 14–35 days
+
+        let missed = LearningItem(key: "b", dutch: "b", english: "b", kind: .word, cefr: "A1", frequencyRank: 2)
+        missed.applyCheck(.known)
+        missed.applyReview(.no)
+        #expect(missed.status == .learning && missed.intervalDays == 0 && missed.lapses == 1)
+    }
+
+    @Test func stickyAfterTwoMisses() {
+        let it = item()
+        it.applyReview(.no)
+        #expect(!it.isSticky)
+        it.applyReview(.no)
+        #expect(it.isSticky)
+    }
+
+    @Test func firstCheckIsStableAndSpread() {
+        #expect(ReviewScheduler.firstCheckDays(for: "gezellig") == ReviewScheduler.firstCheckDays(for: "gezellig"))
+        let days = Set((0..<200).map { ReviewScheduler.firstCheckDays(for: "w\($0)") })
+        #expect(days.allSatisfy { (14...35).contains(Int($0)) })
+        #expect(days.count > 15)
+    }
 }

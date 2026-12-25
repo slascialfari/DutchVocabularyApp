@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var testing = false
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
+    @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
 
     var body: some View {
         Form {
@@ -18,10 +19,13 @@ struct SettingsView: View {
                 Picker("New cards per day", selection: $newPerDay) {
                     ForEach(LessonSettings.newPerDayOptions, id: \.self) { Text("\($0)").tag($0) }
                 }
+                Picker("Spot checks per day", selection: $spotChecksPerDay) {
+                    ForEach(LessonSettings.spotChecksOptions, id: \.self) { Text($0 == 0 ? "Off" : "\($0)").tag($0) }
+                }
             } header: {
                 Text("Lessons")
             } footer: {
-                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards from Check. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow.")
+                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards from Check. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
             }
 
             Section {

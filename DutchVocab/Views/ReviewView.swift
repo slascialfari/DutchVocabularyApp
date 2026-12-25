@@ -7,6 +7,7 @@ struct ReviewView: View {
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @State private var tally = (knew: 0, almost: 0, missed: 0)
     @State private var queue: [LearningItem] = []
+    @State private var spot = (confirmed: 0, shaky: 0)
     @State private var requeued: Set<String> = []
     @State private var loaded = false
     @State private var index = 0
@@ -87,6 +88,10 @@ struct ReviewView: View {
                     .font(.caption.weight(.semibold))
                     .tracking(0.8)
                     .foregroundStyle(.secondary)
+                if item.isSpotCheck {
+                    Badge(text: "Spot check")
+                        .accessibilityHint("A word you marked as known, tested again")
+                }
                 Spacer()
                 Button {
                     speaker.speak(example?.dutch ?? item.dutch)
@@ -157,9 +162,14 @@ struct ReviewView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Lesson done").font(.title2.bold())
             HStack(spacing: 24) {
-                resultStat(tally.knew, "Knew it")
-                resultStat(tally.almost, "Almost")
+                resultStat(tally.knew, "Got it")
+                resultStat(tally.almost, "Kinda")
                 resultStat(tally.missed, "Missed")
+            }
+            if let text = spotSummary {
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             let plan = LessonPlanner.today(in: context)
             let lessonsLeft = plan.lessons(size: lessonSize).count
@@ -173,6 +183,19 @@ struct ReviewView: View {
             }
         }
         .card()
+    }
+
+    /// "Spot checks: 2 confirmed. 1 known word was shakier than you thought; it's back in your reviews."
+    private var spotSummary: String? {
+        let total = spot.confirmed + spot.shaky
+        guard total > 0 else { return nil }
+        var text = "Spot checks: \(spot.confirmed) of \(total) confirmed."
+        if spot.shaky > 0 {
+            text += spot.shaky == 1
+                ? " 1 known word was shakier than you thought; it's back in your reviews."
+                : " \(spot.shaky) known words were shakier than you thought; they're back in your reviews."
+        }
+        return text
     }
 
     /// Shown when today's plan has no lesson left.
@@ -217,6 +240,9 @@ struct ReviewView: View {
     }
 
     private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
+        if item.isSpotCheck {
+            if answer == .yes { spot.confirmed += 1 } else { spot.shaky += 1 }
+        }
         item.applyReview(answer)
         try? context.save()
         switch answer {
@@ -248,7 +274,25 @@ struct ReviewView: View {
         index = 0
         revealed = false
         tally = (0, 0, 0)
+        spot = (0, 0)
         loaded = true
+        #if DEBUG
+        // Simulator only: `-reviewStart N` opens the lesson at card N; `-autoAnswer` answers the
+        // whole lesson (first spot check "Kinda", everything else "Got it") to show the summary.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-reviewStart"), i + 1 < args.count, let n = Int(args[i + 1]) {
+            index = min(n, queue.count)
+        }
+        if args.contains("-autoAnswer") {
+            var kindaUsed = false
+            while index < queue.count {
+                let item = queue[index]
+                let kinda = item.isSpotCheck && !kindaUsed
+                kindaUsed = kindaUsed || kinda
+                record(kinda ? .almost : .yes, item)
+            }
+        }
+        #endif
     }
 
     /// Highlights the item inside the sentence, ignoring case, accents and a leading article.

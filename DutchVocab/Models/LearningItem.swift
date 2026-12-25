@@ -74,6 +74,8 @@ final class LearningItem {
     /// First and latest lesson practice (used by the daily lesson plan).
     var firstReviewedAt: Date? = nil
     var lastReviewedAt: Date? = nil
+    /// Last time this card came up as a spot check (known word re-tested), for the daily limit.
+    var spotCheckedAt: Date? = nil
 
     // Spaced repetition state (used from S2).
     var dueDate: Date?
@@ -115,8 +117,10 @@ final class LearningItem {
         checkedAt = now
         switch answer {
         case .known:
+            // A claim, not a fact: tested later by a spot check.
             status = .known
-            dueDate = nil
+            intervalDays = ReviewScheduler.firstCheckDays(for: key)
+            dueDate = Calendar.current.startOfDay(for: now).addingTimeInterval(intervalDays * 86_400)
         case .unsure, .unknown:
             status = .learning
             dueDate = now

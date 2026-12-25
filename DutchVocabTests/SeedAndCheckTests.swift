@@ -51,7 +51,10 @@ struct SeedAndCheckTests {
         unsure.applyCheck(.unsure, now: now)
         unknown.applyCheck(.unknown, now: now)
 
-        #expect(known.status == .known && known.dueDate == nil)
+        #expect(known.status == .known)
+        // "Know it" is tested later by a spot check, 2–5 weeks out.
+        let days = known.dueDate!.timeIntervalSince(Calendar.current.startOfDay(for: now)) / 86_400
+        #expect((14...35).contains(Int(days.rounded())))
         #expect(unsure.status == .learning && unsure.dueDate == now)
         #expect(unknown.status == .learning && unknown.dueDate == now)
         #expect(known.checkedAt == now)

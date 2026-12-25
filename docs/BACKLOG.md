@@ -16,8 +16,8 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 ### S2 — Spaced repetition reviews (recognition) ✅ (built 18 Dec; awaiting test on iPhone)
 - **Daily plan**, rebuilt on every launch: reviews scheduled for today (incl. overdue) + new cards from Check up to a daily limit (Settings, default 20). Cards practised today don't return today. Reviews and new cards are mixed; a last lesson under half size is merged. When the plan is done: "All done for today", with an optional Extra lesson only if new cards are waiting beyond the limit.
 - The plan is split into **lessons** (Settings: 5/10/15/20/30 cards, default 10 ≈ 3 min) with a clear end: knew / almost / missed, then "Next lesson" with how many are left today. A "No" comes back 3 cards later in the same lesson, with a new sentence.
-- Gaps on "Yes": 3 → 8 → 20 → 50 days, then mastered (60+ days). "Almost": tomorrow, then +20%. Example sentences rotate between reviews.
-- Card shows a Dutch example sentence with the item highlighted → tap to reveal meaning → "Did you know it?" No / Almost / Yes. Each button shows when the item comes back; the gaps grow with each Yes. Three answers, not Anki's four, because four was unclear in the prototype.
+- Gaps on "Got it": 3 → 8 → 20 → 50 days, then mastered (60+ days). "Kinda": see S6. Example sentences rotate between reviews.
+- Card shows a Dutch example sentence with the item highlighted → tap to reveal meaning → "Did you know it?" No / Kinda / Got it (renamed in S6). Each button shows when the item comes back; the gaps grow with each Yes. Three answers, not Anki's four, because four was unclear in the prototype.
 - **Done when:** I can do a daily review and items come back on a schedule.
 
 ### S2b — Fresh AI sentence on every review ✅ (built 18 Dec; idea from using S2)
@@ -33,6 +33,16 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Read-aloud button; optional 2 comprehension questions.
 - Reuses the in-app OpenAI key from S2b.
 - **Done when:** I can generate a story from my known words, read it, look up words, and flag words I didn't actually know.
+
+### S6 — Everything fades; known words get tested ✅
+- Answers renamed No / Kinda / Got it. "Kinda" climbs a short ladder (1 → 2 → 4 → 8 days) and halves a long gap.
+- Nothing leaves the rotation: known and mastered words come back as **spot checks** (Settings: 0/5/10/15/20 per day, default 10), mixed through the lessons with a "Spot check" badge; never-tested words first, then the most overdue.
+- "Know it" in Check schedules a first spot check 2–5 weeks out (spread per word). Words marked known before S6 get one within the next 4 weeks.
+- Spot check result: Got it → stays known, longer gap. Kinda / No → back to learning.
+- Lesson summary: "Spot checks: N of M confirmed…".
+- Stories prefer sticky words (learning, missed 2+ times) as targets.
+- **Done when:** a lesson shows spot checks with a badge, the summary reports them, and the tests cover the new schedule and plan.
+- Next (not built): memory hooks for sticky words (AI), lighter green for "said known, never tested" on the map.
 
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.

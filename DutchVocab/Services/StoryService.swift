@@ -113,10 +113,11 @@ final class StoryService {
             .filter { $0.status == .known || $0.status == .mastered }
             .prefix(knownWordLimit)
             .map(\.dutch)
-        // Learning words already practised at least once, soonest due first.
+        // Learning words already practised at least once: sticky ones (missed 2+ times) first,
+        // then soonest due.
         let targets = items
             .filter { $0.status == .learning && $0.hasBeenReviewed }
-            .sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
+            .sorted { ($1.lapses, $0.dueDate ?? .distantPast) < ($0.lapses, $1.dueDate ?? .distantPast) }
             .prefix(targetCount)
             .map(\.dutch)
         return (Array(known), Array(targets))

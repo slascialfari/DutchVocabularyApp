@@ -1,6 +1,6 @@
 # Progress map — plan (draft, not built yet)
 
-Idea (Stefano): the Progress tab becomes a map of everything the app can teach me. Each word or expression is one dot in a grid, coloured by how well I know it. Related items sit together in regions. I can switch the grouping (meaning, level, …), see what's missing in a region, and practise a region to complete it. Reviews move from No / Almost / Yes to a 0–5 confidence rating that drives how fast each dot fades.
+Idea (Stefano): the Progress tab becomes a map of everything the app can teach me. Each word or expression is one dot in a grid, coloured by how well I know it. Related items sit together in regions. I can switch the grouping (meaning, level, …), see what's missing in a region, and practise a region to complete it. Dots fade over time (S6: every card, known ones too, comes back).
 
 ## 1. The map
 
@@ -35,32 +35,14 @@ Switching lens animates every dot to its new position, so you can watch where th
 
 The Benchmark lens connects the map to the 95% target: it shows exactly which dots stand between me and understanding that text.
 
-## 3. Confidence 0–5 and fading
+## 3. Fading (decided: three answers, not 0–5)
 
-**The rating.** After revealing a card, I rate it 0–5:
+Built in S6 (see BACKLOG): No / Kinda / Got it, every card fades, known words get spot checks. For the map:
 
-| | Meaning | Effect |
-|---|---|---|
-| 0 | No idea | back in this lesson (3 cards later), new sentence |
-| 1 | Rings a bell, but no | back in this lesson, new sentence |
-| 2 | Half: got it only after the reveal, or only partly | short interval, fades fast |
-| 3 | Got it, but slowly or unsure | moderate interval |
-| 4 | Got it | long interval |
-| 5 | Know it for sure: instant, like *gezellig* | very long interval, fades very slowly |
-
-**The model.** Each card gets a *stability* S (days) and a last-review date. Estimated recall decays over time: `recall = 0.9 ^ (days since review / S)`, so recall is 90% after S days. The rating sets the next S:
-
-- First time: 0–1 → relearn now · 2 → 1 day · 3 → 3 days · 4 → 10 days · 5 → 30 days.
-- Later: 5 → S × 3.5 · 4 → S × 2.5 · 3 → S × 1.3 · 2 → S × 0.5 · 0–1 → S = 1 day, count a lapse.
-- The card is due when recall reaches 90% (after S days). Colour: green while recall ≥ 90%, yellow while 70–90%, red below 70%.
-
-These numbers are a starting point, to tune against real use. This is the same idea behind FSRS, the scheduler Anki uses now, kept simple. Higher confidence gives a longer S, so the dot stays green longer, which is exactly the behaviour described above.
-
-**Check stays fast.** "Know it" in Check counts as a 4 (S = 10 days, later reviewed in a lesson so false "knowns" get caught). An optional long press means "5, sure" for words like *ja* or *gezellig*. "Not sure" counts as 2 and "Don't know" as 0.
-
-**Migration.** Existing cards keep their progress: current interval → S, last review → last-review date. Yes ≈ 4, Almost ≈ 2, No ≈ 0.
-
-**Cost.** Six buttons are slightly slower than three. Worth prototyping both a 0–5 row and a swipe/slider before deciding.
+- Green: inside its gap (lighter green: marked known in Check but never tested yet).
+- Yellow: past its due date, not yet re-tested.
+- Red: answered No last time, or learning and well overdue.
+- Grey: not seen.
 
 ## 4. Where the regions come from
 
@@ -83,17 +65,16 @@ New cards from imports or "Add to my lessons" are assigned in the app with one s
 
 | Slice | What I'd see | Notes |
 |---|---|---|
-| **M1 Map v0** | Progress tab: dots for all cards, Level / Type / Frequency lenses with animated switching, colours from current data (yellow = overdue, or "Almost" not practised since) | no AI, all data already there; proves the visual and the performance |
+| **M1 Map v0** | Progress tab: dots for all cards, Level / Type / Frequency lenses with animated switching, colours from the S6 schedule | no AI, all data already there; proves the visual and the performance |
 | **M2 Meaning regions** | Meaning and Word family lenses, region labels | offline AI pass + review page |
 | **M3 Region sheet + practise** | tap region → counts, list, Practise this region; Focus region | reuses the lesson code |
-| **M4 Confidence 0–5** | new rating row in lessons, stability model, true fading colours, migration | changes the scheduler: biggest slice |
 | **M5 Benchmark lens** | one region per pinned text | after S4 Import |
 
-Before M1: add the map screen to the prototype so we can try the layout and the 0–5 row on paper first.
+Before M1: add the map screen to the prototype so we can try the layout first.
 
 ## Open questions
 
 1. Order: Map (M1–M3) before S4 Import, or after?
-2. Confidence: a 0–5 button row, or fewer choices with clear labels (e.g. 0 / 2 / 4 / 5)?
-3. Should Check also use 0–5, or stay at three quick answers (with long press for "sure")?
-4. One map with lenses, or also a small version on Home?
+2. One map with lenses, or also a small version on Home?
+
+Decided: three answers (No / Kinda / Got it) with fading and spot checks, built as S6.

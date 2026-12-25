@@ -6,18 +6,22 @@ import SwiftData
 /// - Reviews: cards already practised before today whose scheduled day is today or earlier.
 /// - New: cards marked "Not sure" / "Don't know" in Check but never practised,
 ///   up to a daily limit so a big Check session can't flood the day.
+/// - Spot checks: known and mastered words that are due, up to a daily limit, words never
+///   tested first (S6). Nothing leaves the rotation, so "known" has to stay true.
 /// - Cards practised today don't come back today (a missed card repeats inside its lesson).
 struct DailyPlan {
     let reviews: [LearningItem]
     let new: [LearningItem]
+    var spotChecks: [LearningItem] = []
     /// New cards waiting beyond today's limit (offered as an optional extra lesson).
     let extraNew: [LearningItem]
 
-    var cardCount: Int { reviews.count + new.count }
+    var cardCount: Int { reviews.count + new.count + spotChecks.count }
     var isEmpty: Bool { cardCount == 0 }
 
     /// Reviews and new cards spread evenly, so no lesson is only hard new words.
-    var cards: [LearningItem] { Self.interleave(reviews, new) }
+    /// Spot checks spread through the day too (about 2 per 10-card lesson by default).
+    var cards: [LearningItem] { Self.interleave(Self.interleave(reviews, new), spotChecks) }
 
     func lessons(size: Int) -> [[LearningItem]] {
         Self.split(cards, size: size)
@@ -54,7 +58,8 @@ struct DailyPlan {
 }
 
 enum LessonPlanner {
-    static func plan(_ items: [LearningItem], now: Date = .now, newPerDay: Int, calendar: Calendar = .current) -> DailyPlan {
+    static func plan(_ items: [LearningItem], now: Date = .now, newPerDay: Int, spotChecksPerDay: Int = 0,
+                     calendar: Calendar = .current) -> DailyPlan {
         let startOfToday = calendar.startOfDay(for: now)
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday)!
 
@@ -72,9 +77,23 @@ enum LessonPlanner {
             .filter { !$0.hasBeenReviewed }
             .sorted { $0.checkOrder < $1.checkOrder }
 
+        let solid = items.filter(\.isSpotCheck)
+        // Counted by spot-check date, so a word that failed its check (now learning) still counts.
+        let spotDoneToday = items.filter { ($0.spotCheckedAt ?? .distantPast) >= startOfToday }.count
+        let spotChecks = solid
+            .filter { ($0.lastReviewedAt ?? .distantPast) < startOfToday }
+            .filter { ($0.dueDate ?? .distantFuture) < endOfToday }
+            .sorted {
+                // Never tested first, then the most overdue.
+                ($0.firstReviewedAt == nil ? 0 : 1, $0.dueDate ?? .distantPast, $0.checkOrder)
+                    < ($1.firstReviewedAt == nil ? 0 : 1, $1.dueDate ?? .distantPast, $1.checkOrder)
+            }
+            .prefix(max(0, spotChecksPerDay - spotDoneToday))
+
         return DailyPlan(
             reviews: reviews,
             new: Array(waitingNew.prefix(budget)),
+            spotChecks: Array(spotChecks),
             extraNew: Array(waitingNew.dropFirst(budget))
         )
     }
@@ -82,6 +101,6 @@ enum LessonPlanner {
     @MainActor
     static func today(in context: ModelContext, now: Date = .now) -> DailyPlan {
         let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
-        return plan(all, now: now, newPerDay: LessonSettings.newPerDay)
+        return plan(all, now: now, newPerDay: LessonSettings.newPerDay, spotChecksPerDay: LessonSettings.spotChecksPerDay)
     }
 }

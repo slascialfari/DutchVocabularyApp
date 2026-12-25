@@ -8,10 +8,11 @@ struct HomeView: View {
     @Query private var items: [LearningItem]
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
+    @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
-    private var plan: DailyPlan { LessonPlanner.plan(items, newPerDay: newPerDay) }
+    private var plan: DailyPlan { LessonPlanner.plan(items, newPerDay: newPerDay, spotChecksPerDay: spotChecksPerDay) }
     private var known: Int { items.filter { $0.status == .known }.count }
     private var mastered: Int { items.filter { $0.status == .mastered }.count }
 
@@ -28,7 +29,8 @@ struct HomeView: View {
                             Text(lessons == 1 ? "lesson" : "lessons").foregroundStyle(.secondary)
                         }
                         if lessons > 0 {
-                            Text("\(plan.cardCount) cards: \(plan.reviews.count) to review, \(plan.new.count) new")
+                            Text("\(plan.cardCount) cards: \(plan.reviews.count) to review, \(plan.new.count) new"
+                                 + (plan.spotChecks.isEmpty ? "" : ", \(plan.spotChecks.count) spot \(plan.spotChecks.count == 1 ? "check" : "checks")"))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Button(action: openReview) {

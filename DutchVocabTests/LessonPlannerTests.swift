@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import DutchVocab
 
@@ -54,5 +55,60 @@ struct LessonPlannerTests {
         let mixed = DailyPlan.interleave(["r1", "r2", "r3", "r4"], ["n1", "n2"])
         #expect(mixed.count == 6)
         #expect(mixed.firstIndex(of: "n1")! < 3) // a new card appears early, not only at the end
+    }
+
+    // MARK: S6 — spot checks
+
+    private func known(_ n: Int, checkedDaysAgo: Double = 40) -> LearningItem {
+        let it = LearningItem(key: "k\(n)", dutch: "k\(n)", english: "x", kind: .word, cefr: "A1", frequencyRank: n, checkOrder: n)
+        it.applyCheck(.known, now: now.addingTimeInterval(-checkedDaysAgo * day))
+        return it
+    }
+
+    @Test func dueKnownWordsBecomeSpotChecksUpToTheLimit() {
+        let items = (1...15).map { known($0) } + [known(99, checkedDaysAgo: 1)]   // the last isn't due yet
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, spotChecksPerDay: 10, calendar: cal)
+        #expect(plan.spotChecks.count == 10)
+        #expect(!plan.spotChecks.contains { $0.key == "k99" })
+        #expect(plan.cardCount == 10)
+        #expect(LessonPlanner.plan(items, now: now, newPerDay: 20, spotChecksPerDay: 0, calendar: cal).spotChecks.isEmpty)
+    }
+
+    @Test func neverTestedWordsAreSpotCheckedFirst() {
+        let tested = known(1, checkedDaysAgo: 200)
+        tested.applyReview(.yes, now: now.addingTimeInterval(-100 * day))   // confirmed once, due again
+        let untested = known(2)
+        let plan = LessonPlanner.plan([tested, untested], now: now, newPerDay: 20, spotChecksPerDay: 10, calendar: cal)
+        #expect(plan.spotChecks.map(\.key) == ["k2", "k1"])
+    }
+
+    @Test func spotChecksDoneTodayCountTowardsTheLimit() {
+        let items = (1...15).map { known($0) }
+        for it in items.prefix(3) { it.applyReview(.yes, now: now) }
+        items[3].applyReview(.almost, now: now)   // failed its check: now learning, still counts
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, spotChecksPerDay: 10, calendar: cal)
+        #expect(plan.spotChecks.count == 6)
+    }
+
+    @Test func spotChecksAreSpreadThroughTheLessons() {
+        let items = (1...16).map(item) + (1...4).map { known($0) }
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 16, spotChecksPerDay: 4, calendar: cal)
+        let lessons = plan.lessons(size: 10)
+        #expect(lessons.map { $0.filter(\.isSpotCheck).count } == [2, 2])
+    }
+
+    @MainActor @Test func existingKnownWordsGetAFirstCheckWithinFourWeeks() throws {
+        let container = try ModelContainer(for: LearningItem.self, SavedText.self, Story.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let context = container.mainContext
+        let old = LearningItem(key: "oud", dutch: "oud", english: "old", kind: .word, cefr: "A1", frequencyRank: 1)
+        old.status = .known   // marked known before S6, no schedule
+        context.insert(old)
+        ReviewScheduler.scheduleUntestedKnown(in: context, now: now, calendar: cal)
+        let due = try #require(old.dueDate)
+        #expect(due >= cal.startOfDay(for: now) && due < now.addingTimeInterval(28 * day))
+        // Running it again changes nothing.
+        ReviewScheduler.scheduleUntestedKnown(in: context, now: now.addingTimeInterval(5 * day), calendar: cal)
+        #expect(old.dueDate == due)
     }
 }

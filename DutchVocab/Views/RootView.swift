@@ -54,7 +54,8 @@ struct RootView: View {
                             item.applyCheck(.unknown, now: .now.addingTimeInterval(-86_400))
                             item.applyReview(.almost, now: .now.addingTimeInterval(-86_400))
                         } else {
-                            item.applyCheck(.known)
+                            // Checked 40 days ago, so their first spot checks are due now.
+                            item.applyCheck(.known, now: .now.addingTimeInterval(-40 * 86_400))
                         }
                     }
                     try context.save()
@@ -69,6 +70,8 @@ struct RootView: View {
                     try context.save()
                 }
                 #endif
+                // Known words from before spot checks existed get a first test date (S6).
+                ReviewScheduler.scheduleUntestedKnown(in: context)
                 // Write fresh sentences for today's reviews in the background.
                 let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
                 await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
