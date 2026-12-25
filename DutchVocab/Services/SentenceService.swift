@@ -36,7 +36,11 @@ final class SentenceService {
     }
 
     private func generate(_ todo: [LearningItem], key: String, context: ModelContext) async {
-        let requests = todo.map(\.sentenceRequest)
+        let requests = zip(todo, SentenceTopics.next(todo.count)).map { item, topic in
+            var request = item.sentenceRequest
+            request.topic = topic
+            return request
+        }
         let chunks = stride(from: 0, to: requests.count, by: Self.chunkSize).map {
             Array(requests[$0..<min($0 + Self.chunkSize, requests.count)])
         }

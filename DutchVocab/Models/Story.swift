@@ -3,7 +3,7 @@ import SwiftData
 
 /// Where a story takes place; chosen by the learner or at random.
 enum StorySetting: String, CaseIterable, Codable, Identifiable {
-    case random, inLaws, baby, admin, neighbours, shopping
+    case random, inLaws, baby, admin, neighbours, shopping, work, friends, doctor, travel, home
 
     var id: String { rawValue }
 
@@ -15,6 +15,11 @@ enum StorySetting: String, CaseIterable, Codable, Identifiable {
         case .admin: "Gemeente & admin"
         case .neighbours: "Neighbours"
         case .shopping: "Shopping"
+        case .work: "Work"
+        case .friends: "Friends & going out"
+        case .doctor: "Doctor & health"
+        case .travel: "Getting around"
+        case .home: "Home & repairs"
         }
     }
 
@@ -27,11 +32,20 @@ enum StorySetting: String, CaseIterable, Codable, Identifiable {
         case .admin: "the gemeente, a letter, an appointment, insurance or other admin"
         case .neighbours: "neighbours, the street, small talk at the door"
         case .shopping: "the supermarket, the market or a shop"
+        case .work: "the office or workplace, colleagues, a meeting or lunch break"
+        case .friends: "friends, a birthday, drinks, a dinner or a night out"
+        case .doctor: "the huisarts, the pharmacy, feeling ill or a check-up"
+        case .travel: "the train, bus, bike or car; delays, directions, a day trip"
+        case .home: "the house, a repair, a plumber, cleaning or moving furniture"
         }
     }
 
-    static func resolved(_ setting: StorySetting) -> StorySetting {
-        setting == .random ? (allCases.filter { $0 != .random }.randomElement() ?? .inLaws) : setting
+    /// "Random" picks a setting not used in the recent stories, so topics rotate.
+    static func resolved(_ setting: StorySetting, avoiding recent: [StorySetting] = []) -> StorySetting {
+        guard setting == .random else { return setting }
+        let all = allCases.filter { $0 != .random }
+        let fresh = all.filter { !recent.contains($0) }
+        return (fresh.isEmpty ? all : fresh).randomElement() ?? .inLaws
     }
 }
 

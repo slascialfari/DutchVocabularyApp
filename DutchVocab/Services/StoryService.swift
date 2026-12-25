@@ -17,7 +17,7 @@ final class StoryService {
 
     static let prompt = """
     You write short reading texts for one Dutch learner: English speaker, about A2, lives in \
-    the Netherlands with a Dutch partner, a baby on the way, in-laws and neighbours.
+    the Netherlands with a Dutch partner. Stick to the given SETTING.
 
     Write one text in natural spoken Netherlands Dutch (not Flemish), 120-160 words:
     - Build it almost entirely (at least 95% of words) from the KNOWN words, in any inflected
@@ -76,7 +76,10 @@ final class StoryService {
 
         let items = (try? context.fetch(FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)]))) ?? []
         let (known, targets) = Self.words(from: items)
-        let place = StorySetting.resolved(setting)
+        var recent = FetchDescriptor<Story>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        recent.fetchLimit = 4
+        let recentSettings = ((try? context.fetch(recent)) ?? []).compactMap { StorySetting(rawValue: $0.settingRaw) }
+        let place = StorySetting.resolved(setting, avoiding: recentSettings)
         let user = """
         FORMAT: \(format == .dialogue ? "dialogue" : "story")
         SETTING: \(place.prompt)

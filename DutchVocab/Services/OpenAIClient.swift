@@ -6,6 +6,8 @@ struct SentenceRequest: Codable, Sendable {
     let item: String
     let meaning: String
     let previous: [String]
+    /// Everyday theme for the sentence, rotated by `SentenceTopics`.
+    var topic: String = "any everyday situation"
 }
 
 /// A fresh sentence returned by the model.
@@ -44,13 +46,14 @@ enum OpenAIClient {
 
     static let sentencePrompt = """
     You write fresh example sentences for one Dutch learner: English speaker, about A2, \
-    lives in the Netherlands with a Dutch partner, a baby on the way, in-laws, neighbours, \
-    shops, the doctor and the gemeente.
+    lives in the Netherlands with a Dutch partner.
 
     For each input item write ONE new sentence:
     - natural spoken Netherlands Dutch (not Flemish), 6-12 words;
     - the other words simple (A1-A2) so the item is the only possible difficulty;
     - use the item in the given meaning; inflect or split it as Dutch requires;
+    - set it in the given "topic" (each item gets a different one, so lessons cover many
+      subjects); if the topic truly can't fit the item, use another everyday situation;
     - a different situation and sentence structure from every sentence in "previous";
     - context should make the meaning guessable.
     english: a natural English translation.
