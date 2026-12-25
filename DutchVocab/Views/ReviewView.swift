@@ -14,6 +14,7 @@ struct ReviewView: View {
     @State private var revealed = false
     @State private var isExtra = false
     @State private var speaker = Speaker()
+    @State private var lookup: SelectedWord?
     private let sentences = SentenceService.shared
 
     var body: some View {
@@ -63,6 +64,10 @@ struct ReviewView: View {
                     }
                 }
             }
+            .sheet(item: $lookup) { word in
+                WordSheet(word: word)
+                    .presentationDetents([.height(300)])
+            }
             .onAppear {
                 // Reload when returning to the tab after a finished or empty session.
                 if !loaded || index >= queue.count { loadQueue() }
@@ -105,14 +110,19 @@ struct ReviewView: View {
             }
 
             if let example {
-                let highlighted = Self.highlight(example.target, in: example.dutch)
-                    ?? Self.highlight(item.dutch, in: example.dutch)
-                if highlighted == nil {
+                let range = Self.targetRange(example.target, in: example.dutch)
+                    ?? Self.targetRange(item.dutch, in: example.dutch)
+                if range == nil {
                     Badge(text: item.dutch)
                 }
-                Text(highlighted ?? AttributedString(example.dutch))
-                    .font(.title2.weight(.medium))
-                    .fixedSize(horizontal: false, vertical: true)
+                // Tap any other word to look it up; tapping the card's own word shows the meaning.
+                TappableSentence(sentence: example.dutch, highlight: range, font: .title2.weight(.medium)) { token, isTarget in
+                    if isTarget && !revealed {
+                        withAnimation(.snappy) { revealed = true }
+                    } else {
+                        lookup = SelectedWord(token: token, gloss: nil, sentence: example.dutch)
+                    }
+                }
             } else {
                 Text(item.dutch).font(.largeTitle.bold())
             }
@@ -283,6 +293,17 @@ struct ReviewView: View {
         if let i = args.firstIndex(of: "-reviewStart"), i + 1 < args.count, let n = Int(args[i + 1]) {
             index = min(n, queue.count)
         }
+        // `-lookupWord N`: opens the word sheet for word N of the first card's sentence.
+        if let i = args.firstIndex(of: "-lookupWord"), i + 1 < args.count, let n = Int(args[i + 1]),
+           let sentence = queue.first?.reviewSentence?.dutch {
+            let words = sentence.split(separator: " ")
+            if n < words.count {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(2))
+                    lookup = SelectedWord(token: String(words[n]), gloss: nil, sentence: sentence)
+                }
+            }
+        }
         if args.contains("-autoAnswer") {
             var kindaUsed = false
             while index < queue.count {
@@ -298,6 +319,19 @@ struct ReviewView: View {
     /// Highlights the item inside the sentence, ignoring case, accents and a leading article.
     /// Returns nil when the item doesn't appear literally (e.g. an inflected form).
     static func highlight(_ item: String, in sentence: String) -> AttributedString? {
+        guard let range = targetRange(item, in: sentence) else { return nil }
+        var result = AttributedString(sentence)
+        if let lower = AttributedString.Index(range.lowerBound, within: result),
+           let upper = AttributedString.Index(range.upperBound, within: result) {
+            result[lower..<upper].foregroundColor = .accentDeep
+            result[lower..<upper].backgroundColor = .accentTint
+            result[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return result
+    }
+
+    /// Where the item appears in the sentence, ignoring case, accents and a leading article.
+    static func targetRange(_ item: String, in sentence: String) -> Range<String.Index>? {
         var target = item
         for article in ["de ", "het ", "een "] where target.lowercased().hasPrefix(article) {
             target = String(target.dropFirst(article.count))
@@ -312,14 +346,6 @@ struct ReviewView: View {
             if beforeOK && afterOK { found = r; break }
             searchStart = r.upperBound
         }
-        guard let range = found else { return nil }
-        var result = AttributedString(sentence)
-        if let lower = AttributedString.Index(range.lowerBound, within: result),
-           let upper = AttributedString.Index(range.upperBound, within: result) {
-            result[lower..<upper].foregroundColor = .accentDeep
-            result[lower..<upper].backgroundColor = .accentTint
-            result[lower..<upper].inlinePresentationIntent = .stronglyEmphasized
-        }
-        return result
+        return found
     }
 }

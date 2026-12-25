@@ -51,6 +51,13 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** the tab shows every card as a dot in the right colour, regions per lens, and a region sheet.
 - Next: M2 meaning regions (AI themes), M3 practise a region. See `docs/PROGRESS_MAP.md`.
 
+### S7 — Tap a word in any sentence ✅
+- Lesson and Check sentences: every word is tappable (like stories). The sheet shows the dictionary form and the meaning in this sentence (AI lookup, ~2 s, cached), plus "Add to my lessons" or "Didn't know this one".
+- In a lesson, tapping the card's own highlighted word before revealing just shows the meaning.
+- Added words keep the sentence as their example and get kind + CEFR from the lookup, so they land in the right map region.
+- **Done when:** tapping an unknown word in a lesson sentence shows its meaning and can add it.
+- Later: the same from other apps (share sheet) — see Later.
+
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
 - On import: give the text a name, a type (Easy Dutch / News / Message / Letter / Other) and optionally **pin it as a benchmark**.

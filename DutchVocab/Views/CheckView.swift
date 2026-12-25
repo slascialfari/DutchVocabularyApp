@@ -13,6 +13,7 @@ struct CheckView: View {
     @State private var showSentence = false
     @State private var tally = (known: 0, unsure: 0, unknown: 0)
     @State private var speaker = Speaker()
+    @State private var lookup: SelectedWord?
 
     var body: some View {
         NavigationStack {
@@ -39,6 +40,10 @@ struct CheckView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Check")
+            .sheet(item: $lookup) { word in
+                WordSheet(word: word)
+                    .presentationDetents([.height(300)])
+            }
             .toolbar {
                 if loaded, index < batch.count {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -96,21 +101,32 @@ struct CheckView: View {
             .accessibilityLabel("Play pronunciation")
 
             if showSentence, let example = item.examples.first {
-                VStack(spacing: 6) {
-                    Button {
-                        speaker.speak(example.dutch)
-                    } label: {
-                        Text(example.dutch)
-                            .font(.body)
-                            .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
+                        TappableSentence(sentence: example.dutch,
+                                         highlight: ReviewView.targetRange(item.dutch, in: example.dutch),
+                                         font: .body) { token, _ in
+                            lookup = SelectedWord(token: token, gloss: nil, sentence: example.dutch)
+                        }
+                        Spacer(minLength: 0)
+                        Button {
+                            speaker.speak(example.dutch)
+                        } label: {
+                            Image(systemName: "speaker.wave.1.fill")
+                                .frame(width: 36, height: 36)
+                                .background(Color(.secondarySystemBackground), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Read the sentence aloud")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Reads the sentence aloud")
                     Text(example.english)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    Text("Tap a word to look it up.")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else if !item.examples.isEmpty {
                 Button("Show in a sentence") {
                     withAnimation(.snappy) { showSentence = true }
