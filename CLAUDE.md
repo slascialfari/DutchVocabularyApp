@@ -6,6 +6,7 @@ Personal iOS app for building Dutch vocabulary. Read `docs/PRODUCT_BRIEF.md` (de
 - One thin slice at a time, from `docs/BACKLOG.md`. Restate the slice and its "Done when" before building; demo it in the Simulator with a screenshot when done; wait for feedback before starting the next slice.
 - Record product decisions in `docs/PRODUCT_BRIEF.md` and update the backlog when scope changes.
 - Prototype: https://claude.ai/artifact/3P6uZFVa2HfRtbveeYjNcz (the design reference for screens).
+- Roadmap & backlog doc (shared with Stefano, keep it in step with `docs/BACKLOG.md` after each slice): https://claude.ai/artifact/PTzv5aTL6XEkU78PJxT1Mz
 
 ## Stack
 - SwiftUI + SwiftData, iOS 18+, Swift 6, iPhone portrait only.
