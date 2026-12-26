@@ -89,10 +89,23 @@ struct WordSheet: View {
                 let new = LearningItem(
                     key: lemma.lowercased(), dutch: lemma, english: english,
                     kind: lookedUp.flatMap { ItemKind(rawValue: $0.kind) } ?? Self.guessKind(lemma),
-                    cefr: lookedUp?.cefr ?? "–", frequencyRank: 99_999, checkOrder: 999_999,
+                    cefr: lookedUp?.cefr ?? "–", frequencyRank: FrequencyTable.shared.rank(lemma),
+                    checkOrder: LearningItem.userAddedCheckOrder,
                     examples: word.sentence.isEmpty ? [] : [ExampleSentence(dutch: word.sentence, english: "")])
+                new.isUserAdded = true
+                new.theme = lookedUp?.theme ?? ""
                 context.insert(new)
                 new.markNotKnown()
+                // From a story the meaning came from its glossary: look up level, type and theme now.
+                if lookedUp == nil {
+                    let token = word.token, sentence = word.sentence
+                    Task {
+                        if let result = try? await WordLookup.shared.lookup(token: token, sentence: sentence) {
+                            WordLookup.apply(result, to: new)
+                            try? context.save()
+                        }
+                    }
+                }
             }
         }
     }

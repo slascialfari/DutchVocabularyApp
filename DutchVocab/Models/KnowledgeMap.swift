@@ -77,7 +77,7 @@ enum MapLens: String, CaseIterable, Identifiable {
             case "A2": return (1, "A2 · Elementary")
             case "B1": return (2, "B1 · Intermediate")
             case "B2", "C1", "C2": return (3, "B2+ · Upper intermediate")
-            default: return (4, "Added by you")
+            default: return (4, "Level not known yet")
             }
         case .type:
             switch item.kind {
@@ -88,11 +88,12 @@ enum MapLens: String, CaseIterable, Identifiable {
             }
         case .frequency:
             switch item.frequencyRank {
-            case ..<101: return (0, "Top 100 · the words in every sentence")
-            case ..<301: return (1, "100–300 · everyday basics")
-            case ..<601: return (2, "300–600 · common")
-            case ..<99_999: return (3, "600+ · less common")
-            default: return (4, "Added by you")
+            case ..<101: return (0, "Top 100 · in almost every sentence")
+            case ..<501: return (1, "100–500 · everyday basics")
+            case ..<1_501: return (2, "500–1,500 · common")
+            case ..<5_001: return (3, "1,500–5,000 · everyday topics")
+            case ..<20_001: return (4, "5,000–20,000 · less common")
+            default: return (5, "20,000+ · rare")
             }
         }
     }
@@ -104,6 +105,8 @@ struct MapRegion: Identifiable, Equatable {
     struct Dot: Equatable {
         let key: String
         let state: MapState
+        /// Added by the learner (drawn with a ring).
+        var mine: Bool = false
     }
 
     let id: String
@@ -122,7 +125,7 @@ enum KnowledgeMap {
             let dots = members
                 .map { (item: $0, state: $0.mapState(now: now, calendar: calendar)) }
                 .sorted { ($0.state, $0.item.checkOrder) < ($1.state, $1.item.checkOrder) }
-                .map { MapRegion.Dot(key: $0.item.key, state: $0.state) }
+                .map { MapRegion.Dot(key: $0.item.key, state: $0.state, mine: $0.item.isUserAdded) }
             return MapRegion(id: "\(lens.rawValue)-\(order)", title: lens.region(for: first).title, dots: dots)
         }
     }

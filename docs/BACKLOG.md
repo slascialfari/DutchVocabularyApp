@@ -83,6 +83,12 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Each result shows its map colour and status; tap → the word sheet (add to lessons / didn't know this one).
 - No exact match → "Look up" with AI (works for English too) and add it to my lessons.
 
+### Map my own words ✅
+- Frequency for every card from the bundled wordfreq table (100k words; subtitles + Wikipedia + news + web + social). All 1,820 cards re-ranked once on launch; progress and check order untouched. Expressions count as rare as their rarest word; words beyond 100k are "rare".
+- Frequency lens: Top 100 · 100–500 · 500–1,500 · 1,500–5,000 · 5,000–20,000 · 20,000+.
+- Words I add get frequency on the spot; level (CEFR), type and meaning group (theme, ready for M2) from the AI lookup, also for words added from stories (in the background), with a backfill on launch.
+- My words sit in their real groups with a ring around their dot; "Only words I added" toggle on the map.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.

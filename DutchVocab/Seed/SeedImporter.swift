@@ -57,7 +57,7 @@ enum SeedImporter {
                 english: card.english,
                 kind: ItemKind(rawValue: card.kind) ?? .word,
                 cefr: card.cefr,
-                frequencyRank: card.rank,
+                frequencyRank: FrequencyTable.shared.rank(card.lemma),
                 usefulness: card.usefulness,
                 checkOrder: card.rank * 10,
                 examples: card.examples
@@ -69,7 +69,7 @@ enum SeedImporter {
                     english: expr.english,
                     kind: ItemKind(rawValue: expr.kind) ?? .expression,
                     cefr: expr.cefr,
-                    frequencyRank: card.rank,
+                    frequencyRank: FrequencyTable.shared.rank(expr.dutch),
                     usefulness: card.usefulness,
                     checkOrder: card.rank * 10 + i + 1,
                     examples: [expr.example]

@@ -4,11 +4,12 @@ import Testing
 
 struct WordLookupTests {
     @Test func decodesLookupReply() throws {
-        let content = #"{"lemma":"opbellen","english":"to call, to phone","kind":"separableVerb","cefr":"A2"}"#
+        let content = #"{"lemma":"opbellen","english":"to call, to phone","kind":"separableVerb","cefr":"A2","theme":"talking & communication"}"#
         let body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": content]]]])
         let result: WordLookup.Result = try OpenAIClient.decodeContent(body)
         #expect(result.lemma == "opbellen")
         #expect(ItemKind(rawValue: result.kind) == .separableVerb)
+        #expect(Themes.all.contains(result.theme))
     }
 
     @Test func targetRangeCoversEveryWordOfAnExpression() throws {

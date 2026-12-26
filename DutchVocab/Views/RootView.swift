@@ -39,11 +39,28 @@ struct RootView: View {
         .task {
             do {
                 try SeedImporter.importIfNeeded(into: context)
+                FrequencyTable.rebaseIfNeeded(in: context)
                 #if DEBUG
                 // Simulator only: take the key from the launch environment (SIMCTL_CHILD_OPENAI_API_KEY).
                 if KeychainStore.loadKey() == nil,
                    let key = ProcessInfo.processInfo.environment["OPENAI_API_KEY"], !key.isEmpty {
                     KeychainStore.saveKey(key)
+                }
+                // `-demoAdded`: five words added from a story (meaning only; level, type and theme come later).
+                if ProcessInfo.processInfo.arguments.contains("-demoAdded") {
+                    let words = [("de zorgverzekering", "health insurance"), ("het paspoort", "passport"),
+                                 ("de toestemming", "permission"), ("het nachtje", "a night (away)"),
+                                 ("ergens van uitgaan", "to assume something")]
+                    for (dutch, english) in words where (try? context.fetch(FetchDescriptor<LearningItem>(
+                        predicate: #Predicate { $0.key == dutch })))?.isEmpty ?? true {
+                        let item = LearningItem(key: dutch, dutch: dutch, english: english, kind: .word, cefr: "–",
+                                                frequencyRank: FrequencyTable.shared.rank(dutch),
+                                                checkOrder: LearningItem.userAddedCheckOrder)
+                        item.isUserAdded = true
+                        context.insert(item)
+                        item.markNotKnown()
+                    }
+                    try context.save()
                 }
                 // `-demoKnown`: mark the first 250 unchecked cards known and practise 3 learning words (Simulator only).
                 if ProcessInfo.processInfo.arguments.contains("-demoKnown") {
@@ -100,6 +117,8 @@ struct RootView: View {
                 await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
                 // Keep one unread story ready in Read.
                 await StoryService.shared.prepareIfNeeded(context: context)
+                // Words I added without a level, type or theme get one (AI lookup, one by one).
+                await WordLookup.shared.enrichUserWords(in: context)
             } catch {
                 assertionFailure("Seed import failed: \(error)")
             }

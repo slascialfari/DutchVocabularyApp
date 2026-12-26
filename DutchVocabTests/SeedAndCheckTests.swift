@@ -37,7 +37,9 @@ struct SeedAndCheckTests {
         #expect(items.map(\.dutch) == ["even", "de zin", "ik heb er zin in"])
         #expect(items[0].kind == .particle)
         #expect(items[2].kind == .expression)
-        #expect(items[2].frequencyRank == 300)
+        // Ranks come from the bundled wordfreq table, not the seed: an expression is as rare as its rarest word.
+        #expect(items[2].frequencyRank == FrequencyTable.shared.rank("ik heb er zin in"))
+        #expect(items[2].frequencyRank >= items[1].frequencyRank)
         #expect(items.allSatisfy { $0.status == .unseen })
     }
 

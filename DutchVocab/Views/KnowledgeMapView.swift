@@ -19,9 +19,13 @@ struct KnowledgeMapView: View {
     @State private var fromLayout: MapLayout?
     @State private var progress: Double = 1
     @State private var selected: MapRegion?
+    @State private var onlyMine = ProcessInfo.processInfo.arguments.contains("-onlyMine")
+
+    /// The cards shown: all, or only the ones I added.
+    private var shown: [LearningItem] { onlyMine ? items.filter(\.isUserAdded) : items }
 
     var body: some View {
-        let regions = KnowledgeMap.regions(items, lens: lens)
+        let regions = KnowledgeMap.regions(shown, lens: lens)
         let layout = MapLayout(regions: regions, width: width)
         NavigationStack {
             ScrollView {
@@ -57,9 +61,10 @@ struct KnowledgeMapView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Progress")
+            .onChange(of: onlyMine) { _, _ in fromLayout = nil }
             .onChange(of: lens) { old, _ in
                 // Start from where the dots are now, then glide to the new regions.
-                fromLayout = MapLayout(regions: KnowledgeMap.regions(items, lens: old), width: width)
+                fromLayout = MapLayout(regions: KnowledgeMap.regions(shown, lens: old), width: width)
                 progress = 0
                 Task { @MainActor in
                     withAnimation(.easeInOut(duration: 1.0)) { progress = 1 }
@@ -75,7 +80,7 @@ struct KnowledgeMapView: View {
             }
             #endif
             .sheet(item: $selected) { region in
-                RegionSheet(region: region, items: items)
+                RegionSheet(region: region, items: shown)
                     .presentationDetents([.medium, .large])
             }
         }
@@ -83,12 +88,12 @@ struct KnowledgeMapView: View {
 
     /// Totals and the colour legend.
     private var overview: some View {
-        let states = items.map { $0.mapState() }
+        let states = shown.map { $0.mapState() }
         let green = states.filter(\.isGreen).count
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("\(green)").font(.largeTitle.bold())
-                Text("of \(items.count) cards known")
+                Text("of \(shown.count) \(onlyMine ? "added words" : "cards") known")
                     .foregroundStyle(.secondary)
             }
             LazyVGrid(columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)],
@@ -96,6 +101,17 @@ struct KnowledgeMapView: View {
                 ForEach(MapState.allCases, id: \.self) { state in
                     LegendRow(state: state, count: states.filter { $0 == state }.count)
                 }
+            }
+            let mine = items.filter(\.isUserAdded).count
+            if mine > 0 {
+                Divider()
+                Toggle(isOn: $onlyMine) {
+                    HStack(spacing: 8) {
+                        Circle().strokeBorder(Color.primary, lineWidth: 1.5).frame(width: 12, height: 12)
+                        Text("Only words I added (\(mine))").font(.subheadline)
+                    }
+                }
+                .tint(.accent)
             }
         }
         .card()
@@ -135,6 +151,7 @@ struct MapLayout {
     /// Keys in reading order (top-left first), for the staggered animation.
     private(set) var order: [String] = []
     private(set) var states: [String: MapState] = [:]
+    private(set) var mine: Set<String> = []
     private(set) var labels: [Label] = []
     private(set) var frames: [(id: String, rect: CGRect)] = []
     private(set) var height: CGFloat = 0
@@ -157,6 +174,7 @@ struct MapLayout {
                 positions[dot.key] = CGPoint(x: CGFloat(col) * Self.pitch + Self.dot / 2,
                                              y: y + CGFloat(row) * Self.pitch + Self.dot / 2)
                 states[dot.key] = dot.state
+                if dot.mine { mine.insert(dot.key) }
                 order.append(dot.key)
             }
             let rows = (region.dots.count + columns - 1) / columns
@@ -190,6 +208,7 @@ private struct DotField: View, Animatable {
         Canvas { context, _ in
             let total = Double(max(to.positions.count, 1))
             var paths: [MapState: Path] = [:]
+            var rings = Path()
             var index = 0.0
             for key in to.order {
                 guard let end = to.positions[key] else { continue }
@@ -201,11 +220,17 @@ private struct DotField: View, Animatable {
                 let r = MapLayout.dot / 2
                 paths[state, default: Path()].addEllipse(in: CGRect(x: point.x - r, y: point.y - r,
                                                                     width: MapLayout.dot, height: MapLayout.dot))
+                if to.mine.contains(key) {
+                    let ring: CGFloat = 3.05
+                    rings.addEllipse(in: CGRect(x: point.x - ring, y: point.y - ring, width: ring * 2, height: ring * 2))
+                }
                 index += 1
             }
             for (state, path) in paths {
                 context.fill(path, with: .color(state.color))
             }
+            // Words I added: a thin ring around the dot.
+            context.stroke(rings, with: .color(.primary), lineWidth: 0.9)
 
             // Labels: the old ones fade out, the new ones fade in.
             if progress < 1 {

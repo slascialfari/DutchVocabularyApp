@@ -49,6 +49,9 @@ struct GeneratedExample: Codable, Hashable {
 
 @Model
 final class LearningItem {
+    /// Check order given to words the learner adds (after the whole core list).
+    static let userAddedCheckOrder = 999_999
+
     /// Stable key: the lowercased lemma or expression.
     @Attribute(.unique) var key: String
     var dutch: String
@@ -56,8 +59,12 @@ final class LearningItem {
     var kind: ItemKind
     /// CEFR level of the item (A1–C2), not of the learner.
     var cefr: String
-    /// Rank in the frequency list; lower is more common.
+    /// Rank in the frequency list (`FrequencyTable`); lower is more common.
     var frequencyRank: Int
+    /// Added by the learner (tapped in a sentence or story, or found by search), not from the core list.
+    var isUserAdded: Bool = false
+    /// Meaning group (`Themes.all`), "" until known.
+    var theme: String = ""
     /// 1–5: how useful for everyday family and daily-life conversation.
     var usefulness: Int = 3
     /// Order in which the check shows items (frequency order, expressions right after their word).
