@@ -65,8 +65,11 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** the test runs from Home, shows the estimate, and Apply updates Check, Home and the map.
 
 ### Quick rating in map lists ✅
-- In a map group's word list, each row has ✕ / ? / ✓ (don't know / not sure / know it). Unchecked cards are checked as in Check; practised cards are reviewed as in a lesson (No / Kinda / Got it), keeping their prepared sentence.
+- In a map group's word list, each **not-seen** row has ✕ / ? / ✓ (don't know / not sure / know it), checked as in Check. Practised words are tested in lessons only.
 - Rows stay put while rating; tapping another button replaces the answer. The list starts with what needs attention (not seen first).
+
+### Lesson colour chip ✅
+- Each lesson card shows what it tests, in map colours: red = New word / Missed last time; light green = Learning or Spot check · not proven yet; yellow = Fading; green / dark green = Spot check · known / solid.
 
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
