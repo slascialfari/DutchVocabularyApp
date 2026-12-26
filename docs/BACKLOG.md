@@ -78,6 +78,11 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Each text shows its level and "% familiar" (names left out), re-scored as I learn. Texts from the old prompt are deleted on launch.
 - Lesson sentences: medium effort too, plus "must make complete sense; no English words".
 
+### Search on Home ✅
+- Search bar on Home: all words and expressions, Dutch or English, accent-insensitive; exact matches first, then prefix, then contains, then English meanings.
+- Each result shows its map colour and status; tap → the word sheet (add to lessons / didn't know this one).
+- No exact match → "Look up" with AI (works for English too) and add it to my lessons.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.

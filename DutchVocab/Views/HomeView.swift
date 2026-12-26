@@ -10,6 +10,11 @@ struct HomeView: View {
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
     @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
+    @State private var query = ProcessInfo.processInfo.arguments.firstIndex(of: "-search").flatMap {
+        let args = ProcessInfo.processInfo.arguments
+        return $0 + 1 < args.count ? args[$0 + 1] : nil
+    } ?? ""
+    @State private var selected: SelectedWord?
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
@@ -20,6 +25,9 @@ struct HomeView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    searchResults.padding(20)
+                } else {
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
                         let plan = self.plan
@@ -98,9 +106,26 @@ struct HomeView: View {
                     .card()
                 }
                 .padding(20)
+                }
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Goedemorgen")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Search words & expressions")
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+            .sheet(item: $selected) { word in
+                WordSheet(word: word).presentationDetents([.height(300)])
+            }
+            #if DEBUG
+            .task {
+                // `-search x -searchLookup`: open the AI lookup for the query (Simulator screenshots).
+                if ProcessInfo.processInfo.arguments.contains("-searchLookup"), !query.isEmpty {
+                    try? await Task.sleep(for: .seconds(1))
+                    selected = SelectedWord(token: query, gloss: nil, sentence: "")
+                }
+            }
+            #endif
             .sheet(isPresented: $showPlacement) { PlacementView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -113,6 +138,64 @@ struct HomeView: View {
                 }
             }
         }
+    }
+
+    /// Matches from the word list, plus an AI lookup when nothing matches exactly.
+    private var searchResults: some View {
+        let results = WordSearch.results(query, in: items)
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        return VStack(alignment: .leading, spacing: 0) {
+            if results.isEmpty {
+                Text("Not in your word list.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.bottom, 12)
+            }
+            ForEach(results, id: \.key) { item in
+                Button {
+                    selected = SelectedWord(
+                        token: item.dutch,
+                        gloss: .init(form: item.dutch, lemma: item.dutch, english: item.english),
+                        sentence: item.examples.first?.dutch ?? "")
+                } label: {
+                    searchRow(item)
+                }
+                .buttonStyle(.plain)
+                Divider()
+            }
+            if !WordSearch.hasExactMatch(trimmed, in: items) {
+                Button {
+                    selected = SelectedWord(token: trimmed, gloss: nil, sentence: "")
+                } label: {
+                    Label("Look up \u{201C}\(trimmed)\u{201D}", systemImage: "sparkle.magnifyingglass")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.bordered)
+                .tint(.accent)
+                .padding(.top, 16)
+                .disabled(KeychainStore.loadKey() == nil)
+                Text("Meaning from AI; you can add it to your lessons.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.top, 6)
+            }
+        }
+        .card()
+    }
+
+    private func searchRow(_ item: LearningItem) -> some View {
+        let state = item.mapState()
+        return HStack(spacing: 12) {
+            Circle().fill(state.color).frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.dutch).font(.body.weight(.medium))
+                Text(item.english).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            Text(state.label).font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private func sectionTitle(_ text: String) -> some View {

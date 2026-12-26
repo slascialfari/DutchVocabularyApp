@@ -90,7 +90,7 @@ struct WordSheet: View {
                     key: lemma.lowercased(), dutch: lemma, english: english,
                     kind: lookedUp.flatMap { ItemKind(rawValue: $0.kind) } ?? Self.guessKind(lemma),
                     cefr: lookedUp?.cefr ?? "–", frequencyRank: 99_999, checkOrder: 999_999,
-                    examples: [ExampleSentence(dutch: word.sentence, english: "")])
+                    examples: word.sentence.isEmpty ? [] : [ExampleSentence(dutch: word.sentence, english: "")])
                 context.insert(new)
                 new.markNotKnown()
             }

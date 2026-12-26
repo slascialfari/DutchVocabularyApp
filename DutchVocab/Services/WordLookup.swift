@@ -27,6 +27,8 @@ final class WordLookup {
     english: a short English meaning as used in this sentence (2-6 words).
     kind: word, expression, separableVerb or particle.
     cefr: the CEFR level of the lemma (A1, A2, B1, B2 or C1).
+    If the sentence is empty, the learner typed the word or expression in a search: give its \
+    most common meaning. If they typed an English word, give the most common Dutch equivalent.
     """
 
     private static var schema: [String: Any] { [
