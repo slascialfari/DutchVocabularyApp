@@ -33,6 +33,9 @@ struct ScheduleSnapshot {
     let firstReviewedAt: Date?
     let lastReviewedAt: Date?
     let spotCheckedAt: Date?
+    /// The sentence the card showed, which an answer moves into `pastSentences`.
+    let nextExample: GeneratedExample?
+    let pastSentences: [String]
 
     init(_ item: LearningItem) {
         status = item.status
@@ -44,6 +47,8 @@ struct ScheduleSnapshot {
         firstReviewedAt = item.firstReviewedAt
         lastReviewedAt = item.lastReviewedAt
         spotCheckedAt = item.spotCheckedAt
+        nextExample = item.nextExample
+        pastSentences = item.pastSentences
     }
 
     func restore(to item: LearningItem) {
@@ -56,6 +61,8 @@ struct ScheduleSnapshot {
         item.firstReviewedAt = firstReviewedAt
         item.lastReviewedAt = lastReviewedAt
         item.spotCheckedAt = spotCheckedAt
+        item.nextExample = nextExample
+        item.pastSentences = pastSentences
     }
 }
 

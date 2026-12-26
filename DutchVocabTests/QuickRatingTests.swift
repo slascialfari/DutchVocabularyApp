@@ -40,3 +40,20 @@ struct QuickRatingTests {
         #expect(it.intervalDays == 8 && it.lapses == 0)        // as if only "yes" was given
     }
 }
+
+@MainActor
+struct UndoAnswerTests {
+    @Test func snapshotRestoresScheduleAndSentence() {
+        let item = LearningItem(key: "zin", dutch: "de zin", english: "sentence", kind: .word, cefr: "A2", frequencyRank: 1)
+        item.applyCheck(.unknown)
+        item.applyReview(.yes)
+        item.nextExample = GeneratedExample(dutch: "Ik heb een zin.", english: "I have a sentence.", target: "zin")
+        let before = ScheduleSnapshot(item)
+        item.applyReview(.no)                       // the mistake
+        #expect(item.nextExample == nil && item.lapses == 1)
+        before.restore(to: item)
+        #expect(item.nextExample?.dutch == "Ik heb een zin.")
+        #expect(item.lapses == 0 && item.repetitions == before.repetitions)
+        #expect(item.dueDate == before.dueDate && item.pastSentences == before.pastSentences)
+    }
+}

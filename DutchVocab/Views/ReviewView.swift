@@ -9,6 +9,8 @@ struct ReviewView: View {
     @State private var queue: [LearningItem] = []
     @State private var spot = (confirmed: 0, shaky: 0)
     @State private var requeued: Set<String> = []
+    /// Answers given in this lesson, newest last, so "Back" can undo them one by one.
+    @State private var history: [Answered] = []
     @State private var loaded = false
     @State private var index = 0
     @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
@@ -57,6 +59,15 @@ struct ReviewView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle(isExtra ? "Extra lesson" : "Lesson")
             .toolbar {
+                if loaded, !history.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button(action: undo) {
+                            Label("Back", systemImage: "arrow.uturn.backward")
+                        }
+                        .accessibilityLabel("Back")
+                        .accessibilityHint("Undo your last answer")
+                    }
+                }
                 if loaded, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
                         Text("\(index + 1) of \(queue.count)")
@@ -258,7 +269,21 @@ struct ReviewView: View {
         }
     }
 
+    /// One answer in this lesson and what it changed.
+    private struct Answered {
+        let item: LearningItem
+        let answer: ReviewAnswer
+        let before: ScheduleSnapshot
+        let wasSpotCheck: Bool
+        let index: Int
+        /// Where a "No" put the card back in the queue, if it did.
+        let requeuedAt: Int?
+    }
+
     private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
+        let before = ScheduleSnapshot(item)
+        let wasSpotCheck = item.isSpotCheck
+        var requeuedAt: Int?
         if item.isSpotCheck {
             if answer == .yes { spot.confirmed += 1 } else { spot.shaky += 1 }
         }
@@ -273,11 +298,39 @@ struct ReviewView: View {
         // with a new sentence (written now in the background) so the word is tested, not the sentence.
         if answer == .no, !requeued.contains(item.key) {
             requeued.insert(item.key)
-            queue.insert(item, at: min(index + 1 + LessonSettings.requeueGap, queue.count))
+            let at = min(index + 1 + LessonSettings.requeueGap, queue.count)
+            queue.insert(item, at: at)
+            requeuedAt = at
             Task { await sentences.prepare([item], context: context) }
         }
+        history.append(Answered(item: item, answer: answer, before: before, wasSpotCheck: wasSpotCheck,
+                                index: index, requeuedAt: requeuedAt))
         revealed = false
         withAnimation(.snappy) { index += 1 }
+    }
+
+    /// Undoes the last answer: the card's schedule and sentence go back to how they were,
+    /// the tallies are corrected, and the card is shown again with its meaning.
+    private func undo() {
+        guard let last = history.popLast() else { return }
+        last.before.restore(to: last.item)
+        try? context.save()
+        switch last.answer {
+        case .yes: tally.knew -= 1
+        case .almost: tally.almost -= 1
+        case .no: tally.missed -= 1
+        }
+        if last.wasSpotCheck {
+            if last.answer == .yes { spot.confirmed -= 1 } else { spot.shaky -= 1 }
+        }
+        if let at = last.requeuedAt, at < queue.count, queue[at].key == last.item.key {
+            queue.remove(at: at)
+            requeued.remove(last.item.key)
+        }
+        withAnimation(.snappy) {
+            index = last.index
+            revealed = true
+        }
     }
 
     /// Starts the next lesson from today's plan (or an extra lesson of waiting new cards).
@@ -290,6 +343,7 @@ struct ReviewView: View {
         let toPrepare = lessons.prefix(2).flatMap { $0 }
         Task { await sentences.prepare(toPrepare, context: context) }
         requeued = []
+        history = []
         index = 0
         revealed = false
         tally = (0, 0, 0)
@@ -304,6 +358,12 @@ struct ReviewView: View {
         }
         // `-revealed`: show the meaning straight away.
         if args.contains("-revealed") { revealed = true }
+        // `-answerFirst yes|almost|no`: answer the current card (to show "Back"); `-thenBack` undoes it.
+        if let i = args.firstIndex(of: "-answerFirst"), i + 1 < args.count,
+           let answer = ReviewAnswer.allCases.first(where: { "\($0)" == args[i + 1] }), index < queue.count {
+            record(answer, queue[index])
+            if args.contains("-thenBack") { undo() }
+        }
         // `-lookupWord N`: opens the word sheet for word N of the first card's sentence.
         if let i = args.firstIndex(of: "-lookupWord"), i + 1 < args.count, let n = Int(args[i + 1]),
            let sentence = queue.first?.reviewSentence?.dutch {

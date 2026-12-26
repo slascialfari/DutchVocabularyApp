@@ -94,6 +94,9 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - AI (gpt-5.5, low effort, ~3 s): literally · why it means that · don't mix up (look-alike, e.g. nog niet / niet meer) · a memory hook.
 - Stored on the card: asked once, then opens instantly on tap. Closed by default so the answer buttons stay in view.
 
+### Back in lessons ✅
+- Back arrow (top left) undoes the last answer, several steps if needed: the card's schedule and sentence are restored, the No-repeat is taken out of the queue, tallies and spot-check counts are corrected, and the card shows again with its meaning.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.
