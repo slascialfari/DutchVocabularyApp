@@ -55,7 +55,10 @@ enum OpenAIClient {
     - set it in the given "topic" (each item gets a different one, so lessons cover many
       subjects); if the topic truly can't fit the item, use another everyday situation;
     - a different situation and sentence structure from every sentence in "previous";
-    - context should make the meaning guessable.
+    - context should make the meaning guessable;
+    - it must make complete sense on its own: something a real person would actually say or
+      write in that situation, with no English words. Reread it as a native speaker and fix
+      anything odd before answering.
     english: a natural English translation.
     target: the exact characters of the item as they appear in your sentence \
     (for a split separable verb, the conjugated verb part only).
@@ -82,18 +85,20 @@ enum OpenAIClient {
         struct Items: Decodable { let items: [GeneratedSentence] }
         let result: Items = try await structured(
             system: sentencePrompt, user: lines.joined(separator: "\n"),
-            name: "sentences", schema: try JSONSerialization.data(withJSONObject: sentenceSchema), key: key)
+            name: "sentences", schema: try JSONSerialization.data(withJSONObject: sentenceSchema), key: key,
+            effort: "medium")
         return result.items
     }
 
     /// One chat completion whose reply must match `schema` (JSON Schema as JSON data), decoded as `T`.
     static func structured<T: Decodable>(
-        system: String, user: String, name: String, schema: Data, key: String
+        system: String, user: String, name: String, schema: Data, key: String,
+        effort: String = "low"
     ) async throws -> T {
         let schema = try JSONSerialization.jsonObject(with: schema)
         let body: [String: Any] = [
             "model": model,
-            "reasoning_effort": "low",
+            "reasoning_effort": effort,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": user],

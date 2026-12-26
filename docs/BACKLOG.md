@@ -71,12 +71,12 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 ### Lesson colour chip ✅
 - Each lesson card shows what it tests, in map colours: red = New word / Missed last time; light green = Learning or Spot check · not proven yet; yellow = Fading; green / dark green = Spot check · known / solid.
 
-### S4 — Import any Dutch text + coverage
-- Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
-- On import: give the text a name, a type (Easy Dutch / News / Message / Letter / Other) and optionally **pin it as a benchmark**.
-- Texts library: every import with its current %; pin or unpin from there.
-- Home shows only pinned benchmarks (2–3), each re-scored as vocabulary grows, with a 95% "comfortable" marker.
-- **Done when:** I can paste a news article, name it, pin it, see its coverage % on Home, and add its unknown words.
+### S9 — Graded reading: texts that make sense ✅
+- Stories, dialogues, messages (WhatsApp, email, letter) and short local news, written by gpt-5.5 at medium reasoning effort (was low) with a meaning-first prompt: plan, write, then reread as a native speaker and fix.
+- Built from all green and yellow words (up to 1,200, most frequent first); new words are allowed when the text needs them (aim ~90–95% familiar, never at the cost of meaning); learning words only where they fit.
+- Level grows with the number of green and yellow words: A2 (<700) → A2+ (<1,400) → B1 (<2,200) → B1+; longer texts and more real-life formats as it rises.
+- Each text shows its level and "% familiar" (names left out), re-scored as I learn. Texts from the old prompt are deleted on launch.
+- Lesson sentences: medium effort too, plus "must make complete sense; no English words".
 
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
@@ -84,6 +84,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** after a run of "No" answers, the next session introduces noticeably easier items, and the setting overrides it.
 
 ## Later
+- Real-text check (was S4, parked 26 Dec: graded reading now covers the learning path). Paste a real text (news article, letter) → % familiar + add its unknown words; optionally pin 2–3 as benchmarks on Home. Kept as the proof that generated-text progress carries over to real Dutch.
 - Grow the word list: extend the seed in steps of ~1,000 base words (toward ~3,000) and merge new words into an existing install without touching progress. Do it before the unchecked words run low.
 - Audio auto-play and better voices (basic Dutch audio already shipped in S1).
 - iOS Share Sheet: share an article from Safari, or text from any app, straight into the app.

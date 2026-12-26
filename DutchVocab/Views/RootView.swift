@@ -94,6 +94,7 @@ struct RootView: View {
                 #endif
                 // Known words from before spot checks existed get a first test date (S6).
                 ReviewScheduler.scheduleUntestedKnown(in: context)
+                StoryService.removeTextsWithoutLevel(in: context)
                 // Write fresh sentences for today's reviews in the background.
                 let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
                 await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)

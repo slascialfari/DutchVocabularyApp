@@ -9,6 +9,7 @@ struct StoryView: View {
     @State private var selected: SelectedWord?
     @State private var answers: [Int: Int] = [:]
     @State private var speaker = Speaker()
+    @Query private var items: [LearningItem]
 
     var body: some View {
         if let content = story.content {
@@ -49,6 +50,12 @@ struct StoryView: View {
             Text(content.titleEnglish).foregroundStyle(.secondary)
             HStack {
                 Badge(text: story.setting.label)
+                if let level = story.level { Badge(text: level.rawValue) }
+                if let share = content.familiarShare(StoryService.familiarKeys(items)) {
+                    Text("\(Int((share * 100).rounded()))% familiar")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button {
                     speaker.speak(content.lines.map(\.text).joined(separator: " "))

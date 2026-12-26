@@ -5,12 +5,14 @@ import SwiftUI
 struct ReadView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Story.createdAt, order: .reverse) private var stories: [Story]
+    @Query private var items: [LearningItem]
     @State private var setting: StorySetting = .random
     @State private var format: StoryFormat = .story
     @State private var path: [Story] = []
     private let service = StoryService.shared
 
     var body: some View {
+        let familiar = StoryService.familiarKeys(items)
         NavigationStack(path: $path) {
             List {
                 Section {
@@ -30,7 +32,7 @@ struct ReadView: View {
                     } label: {
                         HStack {
                             if service.isWriting { ProgressView().padding(.trailing, 6) }
-                            Text(service.isWriting ? "Writing… (about 30 seconds)" : "Write a new \(format.label.lowercased())")
+                            Text(service.isWriting ? "Writing… (about a minute)" : "Write a new \(format.label.lowercased())")
                                 .font(.headline)
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)
@@ -44,14 +46,14 @@ struct ReadView: View {
                 } footer: {
                     Text(KeychainStore.loadKey() == nil
                          ? "Add your OpenAI key in Settings (Home → gear) to write stories."
-                         : "Written mostly from words you marked known, plus a few you're learning.")
+                         : "Written at \(ReadingLevel.forFamiliar(familiar.count).rawValue) from your \(familiar.count) green and yellow words, plus a few you're learning. New words are allowed when the text needs them: tap one to add it.")
                 }
 
                 if !stories.isEmpty {
                     Section("Your stories") {
                         ForEach(stories) { story in
                             NavigationLink(value: story) {
-                                StoryRow(story: story)
+                                StoryRow(story: story, familiar: familiar)
                             }
                         }
                         .onDelete { offsets in
@@ -66,8 +68,19 @@ struct ReadView: View {
             #if DEBUG
             .onAppear {
                 // `-openLatestStory`: open the newest story directly (Simulator screenshots).
-                if ProcessInfo.processInfo.arguments.contains("-openLatestStory"), let latest = stories.first, path.isEmpty {
+                let args = ProcessInfo.processInfo.arguments
+                if args.contains("-openLatestStory"), let latest = stories.first, path.isEmpty {
                     path.append(latest)
+                }
+                // `-writeStory news`: write a new text in that format and open it.
+                if let i = args.firstIndex(of: "-writeStory"), i + 1 < args.count,
+                   let format = StoryFormat(rawValue: args[i + 1]) {
+                    Task {
+                        while service.isWriting { try? await Task.sleep(for: .seconds(1)) }
+                        if let story = await service.write(setting: .random, format: format, context: context) {
+                            path.append(story)
+                        }
+                    }
                 }
             }
             #endif
@@ -77,6 +90,7 @@ struct ReadView: View {
 
 private struct StoryRow: View {
     let story: Story
+    let familiar: Set<String>
 
     var body: some View {
         HStack(spacing: 12) {
@@ -86,12 +100,23 @@ private struct StoryRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(story.content?.title ?? "Story").font(.headline)
-                Text("\(story.format.label) · \(story.setting.label) · \(story.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                Text(Self.details(story, familiar: familiar))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityHint(story.isRead ? "" : "Unread")
+    }
+
+    /// "News · B1 · 92% familiar · 26 Dec 2026"
+    static func details(_ story: Story, familiar: Set<String>) -> String {
+        var parts = [story.format.label]
+        if let level = story.level { parts.append(level.rawValue) }
+        if let share = story.content?.familiarShare(familiar) {
+            parts.append("\(Int((share * 100).rounded()))% familiar")
+        }
+        parts.append(story.createdAt.formatted(date: .abbreviated, time: .omitted))
+        return parts.joined(separator: " · ")
     }
 }
