@@ -64,6 +64,10 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - The result is shown first; nothing changes until **Apply**.
 - **Done when:** the test runs from Home, shows the estimate, and Apply updates Check, Home and the map.
 
+### Quick rating in map lists ✅
+- In a map group's word list, each row has ✕ / ? / ✓ (don't know / not sure / know it). Unchecked cards are checked as in Check; practised cards are reviewed as in a lesson (No / Kinda / Got it), keeping their prepared sentence.
+- Rows stay put while rating; tapping another button replaces the answer. The list starts with what needs attention (not seen first).
+
 ### S4 — Import any Dutch text + coverage
 - Paste any Dutch text (transcript, news article, message, letter) → split it into words and expressions (OpenAI) → show coverage % against my vocabulary → tag each unknown item with a CEFR level → pre-select items at my level or one above; I choose which to add to the queue.
 - On import: give the text a name, a type (Easy Dutch / News / Message / Letter / Other) and optionally **pin it as a benchmark**.

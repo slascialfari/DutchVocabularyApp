@@ -122,12 +122,16 @@ extension LearningItem {
         ReviewScheduler.label(forInterval: ReviewScheduler.nextInterval(after: answer, interval: intervalDays))
     }
 
-    func applyReview(_ answer: ReviewAnswer, now: Date = .now) {
+    /// `sentenceShown: false` when rated without a sentence (the map's word list): the prepared
+    /// fresh sentence is kept for the next lesson.
+    func applyReview(_ answer: ReviewAnswer, now: Date = .now, sentenceShown: Bool = true) {
         // Remember the sentence just shown, and use a new one next time.
-        if let shown = reviewSentence?.dutch {
-            pastSentences = Array((pastSentences + [shown]).suffix(8))
+        if sentenceShown {
+            if let shown = reviewSentence?.dutch {
+                pastSentences = Array((pastSentences + [shown]).suffix(8))
+            }
+            nextExample = nil
         }
-        nextExample = nil
         if firstReviewedAt == nil { firstReviewedAt = now }
         lastReviewedAt = now
         let wasSolid = isSpotCheck

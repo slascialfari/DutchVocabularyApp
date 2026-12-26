@@ -249,31 +249,38 @@ private struct RegionSheet: View {
     let region: MapRegion
     let items: [LearningItem]
 
+    @Environment(\.modelContext) private var context
+    /// The answer given to each card in this sheet, and its schedule before that answer
+    /// (so tapping another button replaces the answer instead of adding a second one).
+    @State private var given: [String: QuickAnswer] = [:]
+    @State private var before: [String: ScheduleSnapshot] = [:]
+
     var body: some View {
         let byKey = Dictionary(items.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         NavigationStack {
             List {
                 Section {
-                    Text("\(Int((region.greenShare * 100).rounded()))% known · \(region.dots.count) cards")
-                        .font(.headline)
-                    ForEach(MapState.allCases, id: \.self) { state in
-                        let n = region.count(state)
-                        if n > 0 { LegendRow(state: state, count: n) }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("\(Int((region.greenShare * 100).rounded()))% known · \(region.dots.count) cards")
+                            .font(.headline)
+                        FlowLayout(spacing: 12, lineSpacing: 6) {
+                            ForEach(MapState.allCases, id: \.self) { state in
+                                let n = region.count(state)
+                                if n > 0 { LegendRow(state: state, count: n) }
+                            }
+                        }
                     }
+                } footer: {
+                    Text("Rate cards straight from the list: ✕ don't know · ? not sure · ✓ know it. Tap another button to change your answer.")
                 }
-                ForEach(MapState.allCases, id: \.self) { state in
+                // What needs attention first (not seen, not known, fading…), solid words last.
+                // Rows stay in the group they had when the sheet opened, so the list doesn't jump while you rate.
+                ForEach(MapState.allCases.reversed(), id: \.self) { state in
                     let keys = region.dots.filter { $0.state == state }.map(\.key)
                     if !keys.isEmpty {
                         Section(state.label) {
                             ForEach(keys, id: \.self) { key in
-                                if let item = byKey[key] {
-                                    HStack(alignment: .firstTextBaseline) {
-                                        Text(item.dutch).font(.body.weight(.medium))
-                                        Spacer()
-                                        Text(item.english).font(.subheadline).foregroundStyle(.secondary)
-                                            .multilineTextAlignment(.trailing)
-                                    }
-                                }
+                                if let item = byKey[key] { row(item) }
                             }
                         }
                     }
@@ -281,6 +288,55 @@ private struct RegionSheet: View {
             }
             .navigationTitle(region.title)
             .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func row(_ item: LearningItem) -> some View {
+        HStack(spacing: 12) {
+            Circle().fill(item.mapState().color).frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.dutch).font(.body.weight(.medium))
+                Text(item.english).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            HStack(spacing: 6) {
+                ForEach(QuickAnswer.allCases, id: \.self) { answer in
+                    let picked = given[item.key] == answer
+                    Button {
+                        rate(item, answer)
+                    } label: {
+                        Image(systemName: answer.symbol)
+                            .font(.subheadline.weight(.bold))
+                            .frame(width: 40, height: 40)
+                            .foregroundStyle(picked ? Color(.systemBackground) : Self.tint(answer))
+                            .background(picked ? Self.tint(answer) : Color(.secondarySystemBackground), in: Circle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("\(answer.label): \(item.dutch)")
+                    .accessibilityAddTraits(picked ? .isSelected : [])
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func rate(_ item: LearningItem, _ answer: QuickAnswer) {
+        guard given[item.key] != answer else { return }
+        if let snapshot = before[item.key] {
+            snapshot.restore(to: item)            // changing the answer: undo the first one
+        } else {
+            before[item.key] = ScheduleSnapshot(item)
+        }
+        item.applyQuick(answer)
+        given[item.key] = answer
+        try? context.save()
+    }
+
+    private static func tint(_ answer: QuickAnswer) -> Color {
+        switch answer {
+        case .no: MapState.notKnown.color
+        case .unsure: MapState.fading.color
+        case .yes: MapState.known.color
         }
     }
 }
