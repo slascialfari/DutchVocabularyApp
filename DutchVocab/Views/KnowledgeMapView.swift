@@ -257,15 +257,20 @@ private struct RegionSheet: View {
 
     var body: some View {
         let byKey = Dictionary(items.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
+        // Live state, so a card you rate here moves to its new group straight away.
+        let live: [(key: String, state: MapState)] = region.dots.map { dot in
+            (dot.key, byKey[dot.key]?.mapState() ?? dot.state)
+        }
+        let greenShare = live.isEmpty ? 0 : Double(live.filter { $0.state.isGreen }.count) / Double(live.count)
         NavigationStack {
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("\(Int((region.greenShare * 100).rounded()))% known · \(region.dots.count) cards")
+                        Text("\(Int((greenShare * 100).rounded()))% known · \(region.dots.count) cards")
                             .font(.headline)
                         FlowLayout(spacing: 12, lineSpacing: 6) {
                             ForEach(MapState.allCases, id: \.self) { state in
-                                let n = region.count(state)
+                                let n = live.filter { $0.state == state }.count
                                 if n > 0 { LegendRow(state: state, count: n) }
                             }
                         }
@@ -274,13 +279,12 @@ private struct RegionSheet: View {
                     Text("Rate unseen cards straight from the list: ✕ don't know · ? not sure · ✓ know it. Tap another button to change your answer.")
                 }
                 // What needs attention first (not seen, not known, fading…), solid words last.
-                // Rows stay in the group they had when the sheet opened, so the list doesn't jump while you rate.
                 ForEach(MapState.allCases.reversed(), id: \.self) { state in
-                    let keys = region.dots.filter { $0.state == state }.map(\.key)
+                    let keys = live.filter { $0.state == state }.map(\.key)
                     if !keys.isEmpty {
                         Section(state.label) {
                             ForEach(keys, id: \.self) { key in
-                                if let item = byKey[key] { row(item, quick: state == .unseen) }
+                                if let item = byKey[key] { row(item, quick: state == .unseen || given[key] != nil) }
                             }
                         }
                     }
@@ -288,6 +292,16 @@ private struct RegionSheet: View {
             }
             .navigationTitle(region.title)
             .navigationBarTitleDisplayMode(.inline)
+            #if DEBUG
+            .task {
+                // -quickRateDemo: tag this group's first three unseen cards (✓, ✕, ?) to check they move groups.
+                guard ProcessInfo.processInfo.arguments.contains("-quickRateDemo") else { return }
+                try? await Task.sleep(for: .seconds(1.5))
+                let keys = Set(region.dots.filter { $0.state == .unseen }.prefix(3).map(\.key))
+                let picked = items.filter { keys.contains($0.key) }
+                for (item, answer) in zip(picked, [QuickAnswer.yes, .no, .unsure]) { rate(item, answer) }
+            }
+            #endif
         }
     }
 
@@ -330,8 +344,10 @@ private struct RegionSheet: View {
         } else {
             before[item.key] = ScheduleSnapshot(item)
         }
-        item.applyQuick(answer)
-        given[item.key] = answer
+        withAnimation {
+            item.applyQuick(answer)
+            given[item.key] = answer
+        }
         try? context.save()
     }
 

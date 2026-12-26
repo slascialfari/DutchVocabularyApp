@@ -66,7 +66,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 
 ### Quick rating in map lists ✅
 - In a map group's word list, each **not-seen** row has ✕ / ? / ✓ (don't know / not sure / know it), checked as in Check. Practised words are tested in lessons only.
-- Rows stay put while rating; tapping another button replaces the answer. The list starts with what needs attention (not seen first).
+- A tagged word moves to its new group straight away (counts update) and keeps its buttons there, so tapping another one still replaces the answer. The list starts with what needs attention (not seen first).
 
 ### Lesson colour chip ✅
 - Each lesson card shows what it tests, in map colours: red = New word / Missed last time; light green = Learning or Spot check · not proven yet; yellow = Fading; green / dark green = Spot check · known / solid.
