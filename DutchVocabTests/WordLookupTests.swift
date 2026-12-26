@@ -19,3 +19,23 @@ struct WordLookupTests {
         #expect(marked == ["op", "zoek", "naar"])
     }
 }
+
+@MainActor
+struct ExplainTests {
+    @Test func offeredForEverythingButPlainWords() {
+        func item(_ kind: ItemKind) -> LearningItem {
+            LearningItem(key: "x", dutch: "x", english: "", kind: kind, cefr: "A1", frequencyRank: 1)
+        }
+        #expect(!ExplainService.offers(item(.word)))
+        #expect(ExplainService.offers(item(.expression)))
+        #expect(ExplainService.offers(item(.separableVerb)))
+        #expect(ExplainService.offers(item(.particle)))
+    }
+
+    @Test func decodesExplanation() throws {
+        let content = #"{"literal":"for each other","why":"Things are arranged.","contrast":"","hook":"Tickets sorted."}"#
+        let body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": content]]]])
+        let result: ItemExplanation = try OpenAIClient.decodeContent(body)
+        #expect(result.literal == "for each other" && result.contrast.isEmpty)
+    }
+}

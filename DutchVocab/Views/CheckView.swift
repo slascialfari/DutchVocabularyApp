@@ -9,7 +9,7 @@ struct CheckView: View {
     @State private var batch: [LearningItem] = []
     @State private var loaded = false
     @State private var index = 0
-    @State private var revealed = false
+    @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
     @State private var showSentence = false
     @State private var tally = (known: 0, unsure: 0, unknown: 0)
     @State private var speaker = Speaker()
@@ -88,6 +88,10 @@ struct CheckView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint(revealed ? "Hides the meaning" : "Shows the meaning")
+
+            if revealed, ExplainService.offers(item) {
+                ExplainBox(item: item)
+            }
 
             Button {
                 speaker.speak(item.dutch)

@@ -89,6 +89,11 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - Words I add get frequency on the spot; level (CEFR), type and meaning group (theme, ready for M2) from the AI lookup, also for words added from stories (in the background), with a backfill on launch.
 - My words sit in their real groups with a ring around their dot; "Only words I added" toggle on the map.
 
+### Explain this ✅
+- Expressions, separable verbs and particles get an "Explain this" button under the translation (lessons and Check).
+- AI (gpt-5.5, low effort, ~3 s): literally · why it means that · don't mix up (look-alike, e.g. nog niet / niet meer) · a memory hook.
+- Stored on the card: asked once, then opens instantly on tap. Closed by default so the answer buttons stay in view.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.

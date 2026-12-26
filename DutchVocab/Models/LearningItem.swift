@@ -81,6 +81,8 @@ final class LearningItem {
     /// First and latest lesson practice (used by the daily lesson plan).
     var firstReviewedAt: Date? = nil
     var lastReviewedAt: Date? = nil
+    /// "Explain this" (expressions, separable verbs, particles); nil until asked.
+    var explanation: ItemExplanation? = nil
     /// Last time this card came up as a spot check (known word re-tested), for the daily limit.
     var spotCheckedAt: Date? = nil
 

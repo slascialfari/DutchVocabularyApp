@@ -11,7 +11,7 @@ struct ReviewView: View {
     @State private var requeued: Set<String> = []
     @State private var loaded = false
     @State private var index = 0
-    @State private var revealed = false
+    @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
     @State private var isExtra = false
     @State private var speaker = Speaker()
     @State private var lookup: SelectedWord?
@@ -141,6 +141,9 @@ struct ReviewView: View {
                     if let example {
                         Text(example.english)
                             .foregroundStyle(.secondary)
+                    }
+                    if ExplainService.offers(item) {
+                        ExplainBox(item: item).padding(.top, 6)
                     }
                 }
             }
@@ -299,6 +302,8 @@ struct ReviewView: View {
         if let i = args.firstIndex(of: "-reviewStart"), i + 1 < args.count, let n = Int(args[i + 1]) {
             index = min(n, queue.count)
         }
+        // `-revealed`: show the meaning straight away.
+        if args.contains("-revealed") { revealed = true }
         // `-lookupWord N`: opens the word sheet for word N of the first card's sentence.
         if let i = args.firstIndex(of: "-lookupWord"), i + 1 < args.count, let n = Int(args[i + 1]),
            let sentence = queue.first?.reviewSentence?.dutch {
