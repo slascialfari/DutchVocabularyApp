@@ -67,3 +67,31 @@ struct KnowledgeMapTests {
         #expect(layout.positions.values.allSatisfy { $0.x <= 350 })
     }
 }
+
+struct LessonTagTests {
+    private let now = Date(timeIntervalSince1970: 2_000_000_000)
+    private let day: TimeInterval = 86_400
+
+    private func item() -> LearningItem {
+        LearningItem(key: "zin", dutch: "de zin", english: "sentence", kind: .word, cefr: "A2", frequencyRank: 1)
+    }
+
+    @Test func tagsSayWhatIsBeingTested() {
+        let new = item(); new.applyCheck(.unknown, now: now)
+        #expect(new.lessonTag(now: now).text == "New word")
+        #expect(new.lessonTag(now: now).state == .notKnown)
+
+        let missed = item(); missed.applyCheck(.unknown, now: now - 2 * day); missed.applyReview(.no, now: now - day)
+        #expect(missed.lessonTag(now: now).text == "Missed last time")
+
+        let learning = item(); learning.applyCheck(.unknown, now: now - 4 * day); learning.applyReview(.yes, now: now - 3 * day)
+        #expect(learning.lessonTag(now: now).text == "Learning")          // due today, not overdue
+
+        let fading = item(); fading.applyCheck(.unknown, now: now - 10 * day); fading.applyReview(.almost, now: now - 9 * day)
+        #expect(fading.lessonTag(now: now).state == .fading)
+
+        let claimed = item(); claimed.applyCheck(.known, now: now)
+        #expect(claimed.lessonTag(now: now).text == "Spot check · not proven yet")
+        #expect(claimed.lessonTag(now: now + 40 * day).text == "Spot check · fading")
+    }
+}

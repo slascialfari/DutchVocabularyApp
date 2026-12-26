@@ -271,7 +271,7 @@ private struct RegionSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Rate cards straight from the list: ✕ don't know · ? not sure · ✓ know it. Tap another button to change your answer.")
+                    Text("Rate unseen cards straight from the list: ✕ don't know · ? not sure · ✓ know it. Tap another button to change your answer.")
                 }
                 // What needs attention first (not seen, not known, fading…), solid words last.
                 // Rows stay in the group they had when the sheet opened, so the list doesn't jump while you rate.
@@ -280,7 +280,7 @@ private struct RegionSheet: View {
                     if !keys.isEmpty {
                         Section(state.label) {
                             ForEach(keys, id: \.self) { key in
-                                if let item = byKey[key] { row(item) }
+                                if let item = byKey[key] { row(item, quick: state == .unseen) }
                             }
                         }
                     }
@@ -291,7 +291,7 @@ private struct RegionSheet: View {
         }
     }
 
-    private func row(_ item: LearningItem) -> some View {
+    private func row(_ item: LearningItem, quick: Bool) -> some View {
         HStack(spacing: 12) {
             Circle().fill(item.mapState().color).frame(width: 10, height: 10)
             VStack(alignment: .leading, spacing: 2) {
@@ -299,6 +299,8 @@ private struct RegionSheet: View {
                 Text(item.english).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer(minLength: 4)
+            // Quick rating is only for cards never seen before; the rest are tested in lessons.
+            if quick {
             HStack(spacing: 6) {
                 ForEach(QuickAnswer.allCases, id: \.self) { answer in
                     let picked = given[item.key] == answer
@@ -315,6 +317,7 @@ private struct RegionSheet: View {
                     .accessibilityLabel("\(answer.label): \(item.dutch)")
                     .accessibilityAddTraits(picked ? .isSelected : [])
                 }
+            }
             }
         }
         .padding(.vertical, 2)

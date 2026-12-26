@@ -127,3 +127,22 @@ enum KnowledgeMap {
         }
     }
 }
+
+extension LearningItem {
+    /// What a lesson card is testing, in the map's colours (shown as a chip on the card).
+    func lessonTag(now: Date = .now, calendar: Calendar = .current) -> (state: MapState, text: String) {
+        let state = mapState(now: now, calendar: calendar)
+        if isSpotCheck {
+            switch state {
+            case .solid: return (state, "Spot check · solid")
+            case .known: return (state, "Spot check · known")
+            case .fading: return (state, "Spot check · fading")
+            default: return (.likely, "Spot check · not proven yet")
+            }
+        }
+        if !hasBeenReviewed { return (.notKnown, "New word") }
+        if intervalDays < 1 { return (.notKnown, "Missed last time") }
+        if state == .fading { return (.fading, "Fading") }
+        return (.likely, "Learning")
+    }
+}

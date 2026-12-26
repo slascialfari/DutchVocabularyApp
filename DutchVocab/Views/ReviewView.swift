@@ -88,15 +88,21 @@ struct ReviewView: View {
     private func reviewCard(_ item: LearningItem) -> some View {
         let example = item.reviewSentence
         return VStack(alignment: .leading, spacing: 18) {
+            let tag = item.lessonTag()
+            HStack(spacing: 6) {
+                Circle().fill(tag.state.color).frame(width: 10, height: 10)
+                Text(tag.text).font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(tag.state.color.opacity(0.15), in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Testing: \(tag.text)")
             HStack {
                 Text("WHAT DOES THIS MEAN?")
                     .font(.caption.weight(.semibold))
                     .tracking(0.8)
                     .foregroundStyle(.secondary)
-                if item.isSpotCheck {
-                    Badge(text: "Spot check")
-                        .accessibilityHint("A word you marked as known, tested again")
-                }
                 Spacer()
                 Button {
                     speaker.speak(example?.dutch ?? item.dutch)
