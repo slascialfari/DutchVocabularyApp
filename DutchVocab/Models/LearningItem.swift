@@ -86,6 +86,19 @@ final class LearningItem {
     /// Last time this card came up as a spot check (known word re-tested), for the daily limit.
     var spotCheckedAt: Date? = nil
 
+    /// "Kinda" answers in a row (reset by "No" or "Got it"); two make the word tricky (R1).
+    var kindaStreak: Int = 0
+    /// Practice exercise ready for the next time this tricky word slips; nil until written.
+    var drill: Drill? = nil
+    var drillsPassed: Int = 0
+    var drillsFailed: Int = 0
+    /// Style of the last exercise used, so the next one can vary.
+    var lastDrillStyle: String = ""
+    /// Part of speech (`WordClass` raw value), "" until an exercise is first written.
+    var wordClass: String = ""
+    /// Word web: words around this one (family, phrases, words the learner knows); nil until asked.
+    var wordWeb: [WebNode]? = nil
+
     // Spaced repetition state (used from S2).
     var dueDate: Date?
     var intervalDays: Double

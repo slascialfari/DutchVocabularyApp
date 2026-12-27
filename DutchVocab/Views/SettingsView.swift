@@ -9,6 +9,7 @@ struct SettingsView: View {
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
     @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
+    @AppStorage(DrillSettings.aboutMeKey) private var aboutMe = ""
 
     var body: some View {
         Form {
@@ -26,6 +27,16 @@ struct SettingsView: View {
                 Text("Lessons")
             } footer: {
                 Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards from Check. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
+            }
+
+            Section {
+                TextField("e.g. Dutch partner, baby on the way, work in IT, live in Haarlem",
+                          text: $aboutMe, axis: .vertical)
+                    .lineLimit(2...5)
+            } header: {
+                Text("About me")
+            } footer: {
+                Text("Practice exercises for tricky verbs are little scenes from your own life, so they stick. A few words are enough; it's only sent to OpenAI with those exercises.")
             }
 
             Section {

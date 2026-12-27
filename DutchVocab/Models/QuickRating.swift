@@ -36,6 +36,11 @@ struct ScheduleSnapshot {
     /// The sentence the card showed, which an answer moves into `pastSentences`.
     let nextExample: GeneratedExample?
     let pastSentences: [String]
+    let kindaStreak: Int
+    let drill: Drill?
+    let drillsPassed: Int
+    let drillsFailed: Int
+    let lastDrillStyle: String
 
     init(_ item: LearningItem) {
         status = item.status
@@ -49,6 +54,11 @@ struct ScheduleSnapshot {
         spotCheckedAt = item.spotCheckedAt
         nextExample = item.nextExample
         pastSentences = item.pastSentences
+        kindaStreak = item.kindaStreak
+        drill = item.drill
+        drillsPassed = item.drillsPassed
+        drillsFailed = item.drillsFailed
+        lastDrillStyle = item.lastDrillStyle
     }
 
     func restore(to item: LearningItem) {
@@ -63,6 +73,11 @@ struct ScheduleSnapshot {
         item.spotCheckedAt = spotCheckedAt
         item.nextExample = nextExample
         item.pastSentences = pastSentences
+        item.kindaStreak = kindaStreak
+        item.drill = drill
+        item.drillsPassed = drillsPassed
+        item.drillsFailed = drillsFailed
+        item.lastDrillStyle = lastDrillStyle
     }
 }
 

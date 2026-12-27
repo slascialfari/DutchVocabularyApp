@@ -97,6 +97,15 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 ### Back in lessons ✅
 - Back arrow (top left) undoes the last answer, several steps if needed: the card's schedule and sentence are restored, the No-repeat is taken out of the queue, tallies and spot-check counts are corrected, and the card shows again with its meaning.
 
+### R1–R4 — Practice for tricky words ✅ (built 27 Dec, branch `reinforce-tricky-words`; ahead of M2 and S5)
+Tap-only exercises that make tricky words stick, chosen by word type. No typing.
+- **R1 Tricky words + exercises in lessons.** Tricky = missed 2+ times, or "Kinda" twice in a row. When a tricky word's card is answered No or Kinda, a practice exercise comes 3 cards later (for a No, in place of the repeat flashcard), at most 3 per lesson. Exercises are written in the background when the lesson loads (for words tricky or one slip away), so there's no wait; if one isn't ready, "Writing…" with "Show the card instead". A wrong tap after Kinda counts as No (a lapse, back soon); a right tap changes nothing. Back undoes exercise answers too. The summary shows "Practice: 2 of 3 right."
+- **R2 Word types.** The AI sets the word's type (concrete noun, verb, adjective, connector, modal particle, expression…) when it first writes an exercise, stored on the card. No bulk pass over the core list.
+- **R3 Exercises by type.** Verbs: a gap in a little scene from my life (Settings → About me). Adjectives: a gap that hinges on a contrast, or "the opposite of…". Connectors: a gap where meaning and word order decide. Modal particles: a mini-dialogue, "what does *toch* add here?". Expressions: build the chunk from tiles, or "where would you hear this?". Wrong options come from my own learning words where they fit. Prompts never give the answer away (checked in code).
+- **R4 Word web.** Concrete nouns: a web around the word (family, a fixed phrase, a situation, words I already know) with one node missing to pick. "Word web" button on tricky words' flashcards (hidden while a web exercise is pending).
+- **Done when:** a tricky word gets an exercise of the right type later in the same lesson, the result is saved, a wrong tap after Kinda adds a lapse, and Back undoes it. Shown in the Simulator for web, gap (verb, connector), meaning (particle) and build (expression).
+- Next: let the exercise results decide when a word stops being tricky (e.g. 2 right in a row); pictures for concrete nouns if the web isn't enough.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.

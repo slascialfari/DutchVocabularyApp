@@ -141,10 +141,12 @@ extension LearningItem {
         case .no:
             lapses += 1
             repetitions = 0
+            kindaStreak = 0
         case .almost:
-            break
+            kindaStreak += 1
         case .yes:
             repetitions += 1
+            kindaStreak = 0
         }
         intervalDays = next
         dueDate = next == 0

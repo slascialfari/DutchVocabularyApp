@@ -6,7 +6,13 @@ struct ReviewView: View {
     @Environment(\.modelContext) private var context
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @State private var tally = (knew: 0, almost: 0, missed: 0)
-    @State private var queue: [LearningItem] = []
+    @State private var queue: [LessonCard] = []
+    /// Practice exercises answered in this lesson.
+    @State private var drillTally = (right: 0, wrong: 0)
+    /// Bumped by "Back" so an exercise card starts fresh.
+    @State private var drillAttempt = 0
+    /// Exercise cards (by position) shown as a flashcard because the learner didn't wait.
+    @State private var skippedDrills: Set<Int> = []
     @State private var spot = (confirmed: 0, shaky: 0)
     @State private var requeued: Set<String> = []
     /// Answers given in this lesson, newest last, so "Back" can undo them one by one.
@@ -18,6 +24,25 @@ struct ReviewView: View {
     @State private var speaker = Speaker()
     @State private var lookup: SelectedWord?
     private let sentences = SentenceService.shared
+    private let drills = DrillService.shared
+
+    /// A card in the lesson: a flashcard, or a practice exercise that follows a tricky word.
+    struct LessonCard {
+        let item: LearningItem
+        /// Set for an exercise: how the word's flashcard was answered.
+        var drillAfter: ReviewAnswer? = nil
+    }
+
+    private enum Shown { case flashcard, drill(Drill), writingDrill }
+
+    /// How the card at `index` is shown: an exercise not written yet waits (or, when writing
+    /// failed or was skipped, falls back to the flashcard).
+    private func shown(_ position: Int) -> Shown {
+        let card = queue[position]
+        guard card.drillAfter != nil, !skippedDrills.contains(position) else { return .flashcard }
+        if let drill = card.item.drill { return .drill(drill) }
+        return drills.loading.contains(card.item.key) ? .writingDrill : .flashcard
+    }
 
     var body: some View {
         NavigationStack {
@@ -30,25 +55,17 @@ struct ReviewView: View {
                     } else if index < queue.count {
                         ProgressView(value: Double(index), total: Double(queue.count))
                             .tint(.accent)
-                        if !revealed, queue[index].nextExample == nil, sentences.isGenerating {
-                            writingCard
-                        } else {
-                            reviewCard(queue[index])
-                        }
-                        if revealed {
-                            answers(for: queue[index])
-                        } else {
-                            Button {
-                                withAnimation(.snappy) { revealed = true }
-                            } label: {
-                                Text("Show meaning")
-                                    .font(.headline)
-                                    .frame(maxWidth: .infinity, minHeight: 56)
-                                    .foregroundStyle(Color(.systemBackground))
-                                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 14))
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(queue[index].nextExample == nil && sentences.isGenerating)
+                        switch shown(index) {
+                        case .drill(let drill):
+                            let at = index
+                            DrillCard(item: queue[at].item, drill: drill,
+                                      onResult: { recordDrill($0, at: at) },
+                                      onContinue: { continueDrill(at: at) })
+                                .id("\(at)-\(drillAttempt)")
+                        case .writingDrill:
+                            writingDrillCard
+                        case .flashcard:
+                            flashcard(queue[index].item)
                         }
                     } else {
                         summary
@@ -58,6 +75,7 @@ struct ReviewView: View {
             }
             .background(Color(.systemGroupedBackground))
             .navigationTitle(isExtra ? "Extra lesson" : "Lesson")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if loaded, !history.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
@@ -84,6 +102,44 @@ struct ReviewView: View {
                 if !loaded || index >= queue.count { loadQueue() }
             }
         }
+    }
+
+    @ViewBuilder
+    private func flashcard(_ item: LearningItem) -> some View {
+                        if !revealed, item.nextExample == nil, sentences.isGenerating {
+                            writingCard
+                        } else {
+                            reviewCard(item)
+                        }
+                        if revealed {
+                            answers(for: item)
+                        } else {
+                            Button {
+                                withAnimation(.snappy) { revealed = true }
+                            } label: {
+                                Text("Show meaning")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 56)
+                                    .foregroundStyle(Color(.systemBackground))
+                                    .background(Color.primary, in: RoundedRectangle(cornerRadius: 14))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(item.nextExample == nil && sentences.isGenerating)
+                        }
+    }
+
+    private var writingDrillCard: some View {
+        VStack(spacing: 14) {
+            ProgressView()
+            Text("Writing a practice exercise…")
+                .foregroundStyle(.secondary)
+            Button("Show the card instead") {
+                skippedDrills.insert(index)
+            }
+            .font(.subheadline)
+        }
+        .frame(maxWidth: .infinity, minHeight: 300)
+        .background(.background, in: RoundedRectangle(cornerRadius: 24))
     }
 
     private var writingCard: some View {
@@ -156,6 +212,10 @@ struct ReviewView: View {
                     if ExplainService.offers(item) {
                         ExplainBox(item: item).padding(.top, 6)
                     }
+                    // Not while a word-web exercise is waiting: it would give its answer away.
+                    if item.isTricky || item.wordWeb != nil, item.drill?.style != .web {
+                        WebBox(item: item).padding(.top, 2)
+                    }
                 }
             }
         }
@@ -195,6 +255,11 @@ struct ReviewView: View {
                 resultStat(tally.knew, "Got it")
                 resultStat(tally.almost, "Kinda")
                 resultStat(tally.missed, "Missed")
+            }
+            if drillTally.right + drillTally.wrong > 0 {
+                Text("Practice: \(drillTally.right) of \(drillTally.right + drillTally.wrong) right.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             }
             if let text = spotSummary {
                 Text(text)
@@ -276,8 +341,10 @@ struct ReviewView: View {
         let before: ScheduleSnapshot
         let wasSpotCheck: Bool
         let index: Int
-        /// Where a "No" put the card back in the queue, if it did.
+        /// Where a "No" put the card back in the queue (or its exercise), if it did.
         let requeuedAt: Int?
+        /// For an exercise answer: whether it was right.
+        var drillCorrect: Bool? = nil
     }
 
     private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
@@ -296,15 +363,44 @@ struct ReviewView: View {
         }
         // A missed item comes back a few cards later in this lesson, while it's still fresh,
         // with a new sentence (written now in the background) so the word is tested, not the sentence.
-        if answer == .no, !requeued.contains(item.key) {
+        // A tricky word (missed or half-known) gets a practice exercise there instead.
+        let follow = DrillSettings.followUp(
+            after: answer, isTricky: item.isTricky, alreadyFollowed: requeued.contains(item.key),
+            drillsInLesson: queue.filter { $0.drillAfter != nil }.count)
+        if follow != .none {
             requeued.insert(item.key)
             let at = min(index + 1 + LessonSettings.requeueGap, queue.count)
-            queue.insert(item, at: at)
+            queue.insert(LessonCard(item: item, drillAfter: follow == .drill ? answer : nil), at: at)
             requeuedAt = at
+            // The sentence is also the fallback if the exercise isn't ready.
             Task { await sentences.prepare([item], context: context) }
+            if follow == .drill, item.drill == nil {
+                Task { await drills.prepare([item], context: context) }
+            }
         }
         history.append(Answered(item: item, answer: answer, before: before, wasSpotCheck: wasSpotCheck,
                                 index: index, requeuedAt: requeuedAt))
+        revealed = false
+        withAnimation(.snappy) { index += 1 }
+    }
+
+    /// An exercise answered: saved straight away; the card stays to show why.
+    private func recordDrill(_ correct: Bool, at position: Int) {
+        guard position == index, let after = queue[position].drillAfter else { return }
+        let item = queue[position].item
+        let before = ScheduleSnapshot(item)
+        item.applyDrill(correct: correct, after: after)
+        try? context.save()
+        if correct { drillTally.right += 1 } else { drillTally.wrong += 1 }
+        history.append(Answered(item: item, answer: after, before: before, wasSpotCheck: false,
+                                index: position, requeuedAt: nil, drillCorrect: correct))
+    }
+
+    /// Moves on from an answered exercise (by tap, or by itself after a right answer).
+    private func continueDrill(at position: Int) {
+        guard position == index, let last = history.last, last.drillCorrect != nil, last.index == position else { return }
+        queue[position].item.finishDrill()
+        try? context.save()
         revealed = false
         withAnimation(.snappy) { index += 1 }
     }
@@ -315,6 +411,15 @@ struct ReviewView: View {
         guard let last = history.popLast() else { return }
         last.before.restore(to: last.item)
         try? context.save()
+        if let correct = last.drillCorrect {
+            if correct { drillTally.right -= 1 } else { drillTally.wrong -= 1 }
+            drillAttempt += 1
+            withAnimation(.snappy) {
+                index = last.index
+                revealed = false
+            }
+            return
+        }
         switch last.answer {
         case .yes: tally.knew -= 1
         case .almost: tally.almost -= 1
@@ -323,7 +428,7 @@ struct ReviewView: View {
         if last.wasSpotCheck {
             if last.answer == .yes { spot.confirmed -= 1 } else { spot.shaky -= 1 }
         }
-        if let at = last.requeuedAt, at < queue.count, queue[at].key == last.item.key {
+        if let at = last.requeuedAt, at < queue.count, queue[at].item.key == last.item.key {
             queue.remove(at: at)
             requeued.remove(last.item.key)
         }
@@ -337,12 +442,16 @@ struct ReviewView: View {
     private func loadQueue(extra: Bool = false) {
         let plan = LessonPlanner.today(in: context)
         let lessons = extra ? DailyPlan.split(plan.extraNew, size: lessonSize) : plan.lessons(size: lessonSize)
-        queue = lessons.first ?? []
+        queue = (lessons.first ?? []).map { LessonCard(item: $0) }
         isExtra = extra && !queue.isEmpty
         // This lesson first, then the next one, so "Next lesson" never waits for sentences.
         let toPrepare = lessons.prefix(2).flatMap { $0 }
         Task { await sentences.prepare(toPrepare, context: context) }
+        // Exercises for words that are (or one slip away from) tricky, ready before they're needed.
+        Task { await drills.prepare(toPrepare.filter(\.mayNeedDrill), context: context) }
         requeued = []
+        skippedDrills = []
+        drillTally = (0, 0)
         history = []
         index = 0
         revealed = false
@@ -353,6 +462,20 @@ struct ReviewView: View {
         // Simulator only: `-reviewStart N` opens the lesson at card N; `-autoAnswer` answers the
         // whole lesson (first spot check "Kinda", everything else "Got it") to show the summary.
         let args = ProcessInfo.processInfo.arguments
+        // `-drillKey KEY`: puts that word first, as a tricky word just missed, and opens its exercise.
+        if let i = args.firstIndex(of: "-drillKey"), i + 1 < args.count {
+            let key = args[i + 1]
+            var fetch = FetchDescriptor<LearningItem>(predicate: #Predicate { $0.key == key })
+            fetch.fetchLimit = 1
+            if let item = try? context.fetch(fetch).first {
+                if args.contains("-freshDrill") { item.drill = nil }
+                queue.removeAll { $0.item.key == key }
+                queue.insert(LessonCard(item: item), at: 0)
+                item.lapses = max(item.lapses, 1)
+                record(.no, item)
+                index = min(1 + LessonSettings.requeueGap, queue.count - 1)
+            }
+        }
         if let i = args.firstIndex(of: "-reviewStart"), i + 1 < args.count, let n = Int(args[i + 1]) {
             index = min(n, queue.count)
         }
@@ -361,12 +484,12 @@ struct ReviewView: View {
         // `-answerFirst yes|almost|no`: answer the current card (to show "Back"); `-thenBack` undoes it.
         if let i = args.firstIndex(of: "-answerFirst"), i + 1 < args.count,
            let answer = ReviewAnswer.allCases.first(where: { "\($0)" == args[i + 1] }), index < queue.count {
-            record(answer, queue[index])
+            record(answer, queue[index].item)
             if args.contains("-thenBack") { undo() }
         }
         // `-lookupWord N`: opens the word sheet for word N of the first card's sentence.
         if let i = args.firstIndex(of: "-lookupWord"), i + 1 < args.count, let n = Int(args[i + 1]),
-           let sentence = queue.first?.reviewSentence?.dutch {
+           let sentence = queue.first?.item.reviewSentence?.dutch {
             let words = sentence.split(separator: " ")
             if n < words.count {
                 Task { @MainActor in
@@ -378,7 +501,7 @@ struct ReviewView: View {
         if args.contains("-autoAnswer") {
             var kindaUsed = false
             while index < queue.count {
-                let item = queue[index]
+                let item = queue[index].item
                 let kinda = item.isSpotCheck && !kindaUsed
                 kindaUsed = kindaUsed || kinda
                 record(kinda ? .almost : .yes, item)
