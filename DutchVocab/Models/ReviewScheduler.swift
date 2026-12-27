@@ -161,6 +161,16 @@ extension LearningItem {
         }
     }
 
+    /// An answer in a practice lesson (early, outside the daily plan). "Got it" only moves on to a new
+    /// sentence, so practising early never pushes a word further out; "No" and "Kinda" count as usual.
+    func applyPractice(_ answer: ReviewAnswer, now: Date = .now) {
+        guard answer == .yes else { return applyReview(answer, now: now) }
+        if let shown = reviewSentence?.dutch {
+            pastSentences = Array((pastSentences + [shown]).suffix(8))
+        }
+        nextExample = nil
+    }
+
     /// A known or mastered word being re-tested: is it really known?
     var isSpotCheck: Bool { status == .known || status == .mastered }
 

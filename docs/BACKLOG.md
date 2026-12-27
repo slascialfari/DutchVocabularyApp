@@ -104,6 +104,7 @@ Tap-only exercises that make tricky words stick, chosen by word type. No typing.
 - **R3 Exercises by type.** Verbs: a gap in a little scene from my life (Settings → About me). Adjectives: a gap that hinges on a contrast, or "the opposite of…". Connectors: a gap where meaning and word order decide. Modal particles: a mini-dialogue, "what does *toch* add here?". Expressions: build the chunk from tiles, or "where would you hear this?". Wrong options come from my own learning words where they fit. Prompts never give the answer away (checked in code).
 - **R4 Word web.** Concrete nouns: a web around the word (family, a fixed phrase, a situation, words I already know) with one node missing to pick. "Word web" button on tricky words' flashcards (hidden while a web exercise is pending).
 - **Done when:** a tricky word gets an exercise of the right type later in the same lesson, the result is saved, a wrong tap after Kinda adds a lapse, and Back undoes it. Shown in the Simulator for web, gap (verb, connector), meaning (particle) and build (expression).
+- Practice lesson (added 27 Dec): when today's plan is done, "Practice lesson" takes words already seen, trickiest first. Any No or Kinda there gets an exercise; "Got it" doesn't move a word's due date, so practising early never pushes it out.
 - Next: let the exercise results decide when a word stops being tricky (e.g. 2 right in a row); pictures for concrete nouns if the web isn't enough.
 
 ### S5 — Difficulty control

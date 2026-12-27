@@ -21,6 +21,8 @@ struct ReviewView: View {
     @State private var index = 0
     @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
     @State private var isExtra = false
+    /// A practice lesson: words already seen, trickiest first; any "No" or "Kinda" gets an exercise.
+    @State private var isPractice = false
     @State private var speaker = Speaker()
     @State private var lookup: SelectedWord?
     private let sentences = SentenceService.shared
@@ -74,7 +76,7 @@ struct ReviewView: View {
                 .padding(20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(isExtra ? "Extra lesson" : "Lesson")
+            .navigationTitle(isPractice ? "Practice lesson" : isExtra ? "Extra lesson" : "Lesson")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if loaded, !history.isEmpty {
@@ -99,7 +101,16 @@ struct ReviewView: View {
             }
             .onAppear {
                 // Reload when returning to the tab after a finished or empty session.
-                if !loaded || index >= queue.count { loadQueue() }
+                if !loaded || index >= queue.count {
+                    #if DEBUG
+                    // Simulator only: `-practice` opens a practice lesson; `-practiceDone` shows the
+                    // "All done" card with its Practice lesson button.
+                    let args = ProcessInfo.processInfo.arguments
+                    if !loaded, args.contains("-practiceDone") { loaded = true; return }
+                    if !loaded, args.contains("-practice") { return loadQueue(practice: true) }
+                    #endif
+                    loadQueue()
+                }
             }
         }
     }
@@ -315,6 +326,18 @@ struct ReviewView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
+        if !LessonPlanner.practice(in: context, size: 1).isEmpty {
+            Text("Or practise words you've already seen, trickiest first. Answer No or Kinda and an exercise follows; Got it doesn't change when a word is due.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button { loadQueue(practice: true) } label: {
+                Label("Practice lesson", systemImage: "bolt")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.bordered)
+            .tint(.accent)
+        }
     }
 
     private func primaryButton(_ title: String, action: @escaping () -> Void) -> some View {
@@ -354,7 +377,7 @@ struct ReviewView: View {
         if item.isSpotCheck {
             if answer == .yes { spot.confirmed += 1 } else { spot.shaky += 1 }
         }
-        item.applyReview(answer)
+        if isPractice { item.applyPractice(answer) } else { item.applyReview(answer) }
         try? context.save()
         switch answer {
         case .yes: tally.knew += 1
@@ -365,7 +388,7 @@ struct ReviewView: View {
         // with a new sentence (written now in the background) so the word is tested, not the sentence.
         // A tricky word (missed or half-known) gets a practice exercise there instead.
         let follow = DrillSettings.followUp(
-            after: answer, isTricky: item.isTricky, alreadyFollowed: requeued.contains(item.key),
+            after: answer, isTricky: item.isTricky || isPractice, alreadyFollowed: requeued.contains(item.key),
             drillsInLesson: queue.filter { $0.drillAfter != nil }.count)
         if follow != .none {
             requeued.insert(item.key)
@@ -439,16 +462,20 @@ struct ReviewView: View {
     }
 
     /// Starts the next lesson from today's plan (or an extra lesson of waiting new cards).
-    private func loadQueue(extra: Bool = false) {
+    private func loadQueue(extra: Bool = false, practice: Bool = false) {
         let plan = LessonPlanner.today(in: context)
-        let lessons = extra ? DailyPlan.split(plan.extraNew, size: lessonSize) : plan.lessons(size: lessonSize)
+        let lessons = practice
+            ? [LessonPlanner.practice(in: context, size: lessonSize)].filter { !$0.isEmpty }
+            : extra ? DailyPlan.split(plan.extraNew, size: lessonSize) : plan.lessons(size: lessonSize)
         queue = (lessons.first ?? []).map { LessonCard(item: $0) }
         isExtra = extra && !queue.isEmpty
+        isPractice = practice && !queue.isEmpty
         // This lesson first, then the next one, so "Next lesson" never waits for sentences.
         let toPrepare = lessons.prefix(2).flatMap { $0 }
         Task { await sentences.prepare(toPrepare, context: context) }
         // Exercises for words that are (or one slip away from) tricky, ready before they're needed.
-        Task { await drills.prepare(toPrepare.filter(\.mayNeedDrill), context: context) }
+        // In a practice lesson any word may get one.
+        Task { await drills.prepare(practice ? toPrepare : toPrepare.filter(\.mayNeedDrill), context: context) }
         requeued = []
         skippedDrills = []
         drillTally = (0, 0)

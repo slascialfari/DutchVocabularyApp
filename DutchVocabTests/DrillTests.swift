@@ -201,3 +201,32 @@ struct DrillPromptTests {
         #expect(meaning.withSafePrompt(item: "toch").prompt == "What does **toch** add?")
     }
 }
+
+@MainActor
+struct PracticeLessonTests {
+    private func item(_ key: String) -> LearningItem {
+        let item = LearningItem(key: key, dutch: key, english: key, kind: .word, cefr: "A2", frequencyRank: 1000)
+        item.applyCheck(.unknown)
+        return item
+    }
+
+    @Test func practiceTakesSeenLearningWordsTrickiestFirst() {
+        let unseen = item("nieuw")                         // never reviewed: not in practice
+        let fine = item("goed"); fine.applyReview(.yes)
+        let slip = item("bijna"); slip.applyReview(.almost)
+        let tricky = item("lastig"); tricky.applyReview(.no); tricky.applyReview(.no)
+        let picked = LessonPlanner.practice([unseen, fine, slip, tricky], size: 10)
+        #expect(picked.map(\.key) == ["lastig", "bijna", "goed"])
+        #expect(LessonPlanner.practice([unseen, fine, slip, tricky], size: 2).map(\.key) == ["lastig", "bijna"])
+    }
+
+    @Test func gotItInPracticeLeavesTheScheduleAlone() {
+        let a = item("even")
+        a.applyReview(.yes)
+        let due = a.dueDate, interval = a.intervalDays, reps = a.repetitions
+        a.applyPractice(.yes)
+        #expect(a.dueDate == due && a.intervalDays == interval && a.repetitions == reps)
+        a.applyPractice(.no)                               // a miss still counts
+        #expect(a.lapses == 1 && a.intervalDays == 0)
+    }
+}

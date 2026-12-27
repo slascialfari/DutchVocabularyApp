@@ -98,6 +98,26 @@ enum LessonPlanner {
         )
     }
 
+    /// A practice lesson outside the daily plan: learning words already reviewed at least once,
+    /// trickiest first (tricky, then one slip away, then most missed), so exercises can be tried any time.
+    static func practice(_ items: [LearningItem], size: Int) -> [LearningItem] {
+        let rank: (LearningItem) -> (Int, Int, Int, Int) = {
+            ($0.isTricky ? 0 : 1, $0.mayNeedDrill ? 0 : 1, -$0.lapses, -$0.kindaStreak)
+        }
+        let seen = items.filter { $0.status == .learning && $0.hasBeenReviewed }
+        let sorted = seen.enumerated().sorted { a, b in
+            let ra = rank(a.element), rb = rank(b.element)
+            return ra != rb ? ra < rb : a.offset < b.offset
+        }
+        return Array(sorted.prefix(max(0, size)).map(\.element))
+    }
+
+    @MainActor
+    static func practice(in context: ModelContext, size: Int) -> [LearningItem] {
+        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
+        return practice(all.sorted { $0.checkOrder < $1.checkOrder }, size: size)
+    }
+
     @MainActor
     static func today(in context: ModelContext, now: Date = .now) -> DailyPlan {
         let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
