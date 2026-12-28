@@ -2,15 +2,14 @@ import SwiftData
 import SwiftUI
 
 enum AppTab: Hashable {
-    case home, check, review, texts, progress
+    case home, review, texts, progress
 }
 
 struct RootView: View {
     @Environment(\.modelContext) private var context
-    /// `-openCheck` / `-openReview` launch arguments open that tab directly (used for Simulator screenshots).
+    /// `-openReview` / `-openRead` / `-openProgress` launch arguments open that tab directly (Simulator screenshots).
     @State private var tab: AppTab = {
         let args = ProcessInfo.processInfo.arguments
-        if args.contains("-openCheck") { return .check }
         if args.contains("-openReview") { return .review }
         if args.contains("-openRead") { return .texts }
         if args.contains("-openProgress") { return .progress }
@@ -20,10 +19,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab("Home", systemImage: "house", value: AppTab.home) {
-                HomeView(openCheck: { tab = .check }, openReview: { tab = .review })
-            }
-            Tab("Check", systemImage: "rectangle.on.rectangle", value: AppTab.check) {
-                CheckView()
+                HomeView(openMap: { tab = .progress }, openReview: { tab = .review })
             }
             Tab("Lessons", systemImage: "arrow.trianglehead.2.clockwise", value: AppTab.review) {
                 ReviewView()

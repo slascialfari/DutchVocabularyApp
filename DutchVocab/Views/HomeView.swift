@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    var openCheck: () -> Void
+    var openMap: () -> Void
     var openReview: () -> Void
 
     @Query private var items: [LearningItem]
@@ -56,7 +56,7 @@ struct HomeView: View {
                             }
                         } else {
                             Text(learning == 0
-                                 ? "Mark words \"Not sure\" or \"Don't know\" in Check to start your lessons."
+                                 ? "Mark words you don't know in Progress (✕ or ?) to start your lessons."
                                  : plan.extraNew.isEmpty
                                     ? "All done for today. Cards come back when they're due."
                                     : "All done for today. \(plan.extraNew.count) new words are waiting; an extra lesson is available in Lessons.")
@@ -71,8 +71,8 @@ struct HomeView: View {
                         Text("Checked **\(checked)** of \(items.count) words & expressions")
                         ProgressView(value: Double(checked), total: Double(max(items.count, 1)))
                             .tint(.accent)
-                        Button(action: openCheck) {
-                            Text(checked == 0 ? "Start check" : "Continue check")
+                        Button(action: openMap) {
+                            Text("Open the map")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                         }

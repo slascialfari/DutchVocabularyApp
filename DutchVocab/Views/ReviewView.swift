@@ -322,7 +322,7 @@ struct ReviewView: View {
                 .foregroundStyle(.secondary)
             primaryButton("Extra lesson") { loadQueue(extra: true) }
         } else {
-            Text("Today's plan is finished. Cards come back when they're due, or mark new words in Check.")
+            Text("Today's plan is finished. Cards come back when they're due, or mark new words in Progress.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

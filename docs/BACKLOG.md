@@ -107,6 +107,10 @@ Tap-only exercises that make tricky words stick, chosen by word type. No typing.
 - Practice lesson (added 27 Dec): when today's plan is done, "Practice lesson" takes words already seen, trickiest first. Any No or Kinda there gets an exercise; "Got it" doesn't move a word's due date, so practising early never pushes it out.
 - Next: let the exercise results decide when a word stops being tricky (e.g. 2 right in a row); pictures for concrete nouns if the web isn't enough.
 
+### Remove the Check tab ✅ (28 Dec, branch `remove-check-tab`)
+- The Check tab and its card-by-card screen are gone; I never used them. New words are marked from the Progress map's lists (✕ / ? / ✓). Home's "Map your vocabulary" card now opens the map; the placement test stays.
+- **Done when:** four tabs (Home, Lessons, Read, Progress), no text points to Check, tests pass.
+
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.

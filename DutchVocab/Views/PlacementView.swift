@@ -98,7 +98,7 @@ struct PlacementView: View {
         return VStack(alignment: .leading, spacing: 14) {
             Text("Your result").font(.title2.bold())
             if outcome.passedBands == 0 {
-                Text("You're starting near the beginning of the list, so there's nothing to skip. Check will take you through the cards in order.")
+                Text("You're starting near the beginning of the list, so there's nothing to skip. Mark the words you know or don't in Progress, most common first.")
                     .foregroundStyle(.secondary)
             } else {
                 Text("You know most of the first **\(outcome.cardsCovered)** of \(unseenTotal) unchecked cards.")
@@ -111,7 +111,7 @@ struct PlacementView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Text("The rest stays in Check, starting where your knowledge thins out.")
+            Text("The rest stays unchecked in Progress, starting where your knowledge thins out.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             Button {

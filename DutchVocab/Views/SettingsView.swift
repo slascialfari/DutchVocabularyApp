@@ -26,7 +26,7 @@ struct SettingsView: View {
             } header: {
                 Text("Lessons")
             } footer: {
-                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards from Check. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
+                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards you marked in Progress. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
             }
 
             Section {
