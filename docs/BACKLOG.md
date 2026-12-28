@@ -58,7 +58,7 @@ Each slice is a thin, end-to-end feature I can use on my iPhone. I review it bef
 - **Done when:** tapping an unknown word in a lesson sentence shows its meaning and can add it.
 - Later: the same from other apps (share sheet) — see Later.
 
-### S8 — Quick placement test ✅
+### S8 — Quick placement test ✅ (removed 28 Dec with the Check tab; words it marked keep their status)
 - Home → "Quick placement test · 5 min" (shown while 200+ cards are unchecked). 40 cards: 5 from each of 8 frequency bands of the unchecked cards, easy to rare; Know it / Don't know (optional Show meaning).
 - Passed bands (≥3 of 5 known, scanning from the most common, stopping at the first weak band) are marked known as a claim ("not proven yet"); spot checks verify them over the coming weeks. Answered cards get their answer; the rest stays in Check.
 - The result is shown first; nothing changes until **Apply**.
@@ -108,8 +108,8 @@ Tap-only exercises that make tricky words stick, chosen by word type. No typing.
 - Next: let the exercise results decide when a word stops being tricky (e.g. 2 right in a row); pictures for concrete nouns if the web isn't enough.
 
 ### Remove the Check tab ✅ (28 Dec, branch `remove-check-tab`)
-- The Check tab and its card-by-card screen are gone; I never used them. New words are marked from the Progress map's lists (✕ / ? / ✓). Home's "Map your vocabulary" card now opens the map; the placement test stays.
-- **Done when:** four tabs (Home, Lessons, Read, Progress), no text points to Check, tests pass.
+- The Check tab and its card-by-card screen are gone; I never used them. New words are marked from the Progress map's lists (✕ / ? / ✓). Home's "Map your vocabulary" card now opens the map. The placement test (S8) is removed too.
+- **Done when:** four tabs (Home, Lessons, Read, Progress), no placement test, nothing points to Check, tests pass.
 
 ### S5 — Difficulty control
 - Automatic: many "No" answers → fewer and easier new items; few → more and harder.
