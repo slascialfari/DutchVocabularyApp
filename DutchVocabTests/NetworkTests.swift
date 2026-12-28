@@ -36,6 +36,36 @@ struct NetworkTests {
         #expect(network.visible(states: states, all: true) == [true, true, true, true])
     }
 
+    /// huis — tuin — sleutel — maan in a line, plus huis — maan.
+    private let chain = """
+    {"version":1,
+     "nodes":[["het huis",0,0,0],["de tuin",1,0,0],["de sleutel",2,0,0],["de maan",3,0,0]],
+     "links":[["het huis","de tuin","scene","a"],["de tuin","de sleutel","scene","b"],
+              ["de sleutel","de maan","scene","c"],["het huis","de maan","scene","d"]]}
+    """
+
+    @Test func pathsRunFromKnownWordsThroughSeenOnes() throws {
+        let network = try WordNetwork.decode(Data(chain.utf8))
+        // Known: huis. Learning: tuin, sleutel. Focus: sleutel (red).
+        let states: [MapState] = [.known, .notKnown, .notKnown, .unseen]
+        let focus = network.focus(on: 2, states: states)
+        #expect(focus.paths == [[0, 1, 2]])                 // huis → tuin → sleutel, not through the unseen maan
+        #expect(focus.members == [0, 1, 2, 3])               // maan is linked, so it shows
+        #expect(focus.pathLinks.count == 2)
+        #expect(focus.hops[0] == 2 && focus.via[0] == 1)
+        // A known word needs no path.
+        #expect(network.focus(on: 0, states: states).paths.isEmpty)
+    }
+
+    @Test func searchFindsDutchBeforeEnglish() throws {
+        let network = try WordNetwork.decode(Data(chain.utf8))
+        let labels = ["het huis", "de tuin", "de sleutel", "de maan"]
+        let glosses = ["house", "garden", "key", "moon"]
+        #expect(network.search("tu", labels: labels, glosses: glosses) == [1])
+        #expect(network.search("moon", labels: labels, glosses: glosses) == [3])
+        #expect(network.search("  ", labels: labels, glosses: glosses).isEmpty)
+    }
+
     @Test func bundledNetworkMatchesTheSeed() throws {
         let network = WordNetwork.shared
         #expect(network.keys.count > 1500)

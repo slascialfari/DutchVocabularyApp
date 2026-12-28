@@ -20,6 +20,7 @@ struct ReviewView: View {
     @State private var loaded = false
     @State private var index = 0
     @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
+    @State private var networkRequest: NetworkRequest?
     @State private var isExtra = false
     /// A practice lesson: words already seen, trickiest first; any "No" or "Kinda" gets an exercise.
     @State private var isPractice = false
@@ -98,6 +99,9 @@ struct ReviewView: View {
             .sheet(item: $lookup) { word in
                 WordSheet(word: word)
                     .presentationDetents([.height(300)])
+            }
+            .sheet(item: $networkRequest) { request in
+                NetworkSheet(key: request.key)
             }
             .onAppear {
                 // Reload when returning to the tab after a finished or empty session.
@@ -226,6 +230,25 @@ struct ReviewView: View {
                     // Not while a word-web exercise is waiting: it would give its answer away.
                     if item.isTricky || item.wordWeb != nil, item.drill?.style != .web {
                         WebBox(item: item).padding(.top, 2)
+                    }
+                    if WordNetwork.shared.index[item.key] != nil {
+                        Button {
+                            networkRequest = NetworkRequest(key: item.key)
+                        } label: {
+                            Label("See in network", systemImage: "point.3.connected.trianglepath.dotted")
+                                .font(.subheadline.weight(.medium))
+                        }
+                        .buttonStyle(.bordered)
+                        .padding(.top, 4)
+                        #if DEBUG
+                        .task {
+                            // Simulator only: `-lessonNetwork` opens the network from the first revealed card.
+                            if ProcessInfo.processInfo.arguments.contains("-lessonNetwork"), networkRequest == nil {
+                                try? await Task.sleep(for: .seconds(1))
+                                networkRequest = NetworkRequest(key: item.key)
+                            }
+                        }
+                        #endif
                     }
                 }
             }
