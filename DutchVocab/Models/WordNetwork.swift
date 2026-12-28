@@ -3,6 +3,11 @@ import Foundation
 /// Why two words are linked in the network.
 enum LinkKind: String, CaseIterable, Sendable {
     case family, together, scene, close, opposite
+    /// My own reason, from a moment in my life (Link it only).
+    case moment
+
+    /// The kinds the AI may pick; `moment` is only mine.
+    static let aiKinds: [LinkKind] = [.family, .together, .scene, .close, .opposite]
 
     var label: String {
         switch self {
@@ -11,6 +16,7 @@ enum LinkKind: String, CaseIterable, Sendable {
         case .scene: "same scene"
         case .close: "close in meaning"
         case .opposite: "opposite"
+        case .moment: "a moment of mine"
         }
     }
 }
@@ -52,6 +58,8 @@ struct WordNetwork: Sendable {
         let b: Int
         let kind: LinkKind
         let reason: String
+        /// Made by me with Link it.
+        var mine = false
 
         func other(_ node: Int) -> Int { node == a ? b : a }
     }
@@ -119,6 +127,7 @@ struct WordNetwork: Sendable {
         let b: String
         let kind: LinkKind
         let reason: String
+        var mine = false
     }
 
     /// This network plus my own words: a linked word sits among the words it links to, a word
@@ -139,7 +148,7 @@ struct WordNetwork: Sendable {
         var neighbours: [Int: [Int]] = [:]
         for link in extraLinks {
             guard let a = allIndex[link.a], let b = allIndex[link.b], a != b, seen.insert(Self.pair(a, b)).inserted else { continue }
-            links.append(Link(a: a, b: b, kind: link.kind, reason: link.reason))
+            links.append(Link(a: a, b: b, kind: link.kind, reason: link.reason, mine: link.mine))
             neighbours[a, default: []].append(b)
             neighbours[b, default: []].append(a)
         }
@@ -190,10 +199,10 @@ struct WordNetwork: Sendable {
         let via: [Int: Int]
     }
 
-    func focus(on node: Int, states: [MapState], maxPaths: Int = 3, maxDepth: Int = 4) -> Focus {
+    func focus(on node: Int, states: [MapState], linkStates: [LinkState]? = nil, maxPaths: Int = 3, maxDepth: Int = 4) -> Focus {
         var members: Set<Int> = [node]
         for l in linksOf[node] { members.insert(links[l].other(node)) }
-        let paths = pathsToFamiliar(from: node, states: states, limit: maxPaths, maxDepth: maxDepth)
+        let paths = pathsToFamiliar(from: node, states: states, linkStates: linkStates, limit: maxPaths, maxDepth: maxDepth)
         var pathLinks = Set<Int>()
         var hops: [Int: Int] = [node: 0]
         var via: [Int: Int] = [:]
@@ -214,7 +223,8 @@ struct WordNetwork: Sendable {
 
     /// Shortest paths (fewest links) from known words to `node`, passing only through words I've seen.
     /// Empty when the word itself is known. Each path starts at the familiar word and ends at `node`.
-    func pathsToFamiliar(from node: Int, states: [MapState], limit: Int, maxDepth: Int) -> [[Int]] {
+    func pathsToFamiliar(from node: Int, states: [MapState], linkStates: [LinkState]? = nil, limit: Int, maxDepth: Int) -> [[Int]] {
+        func strength(_ l: Int) -> LinkState { linkStates?[l] ?? LinkState(states[links[l].a], states[links[l].b]) }
         guard !states[node].isGreen else { return [] }
         var parent: [Int: Int] = [node: node]
         var frontier = [node]
@@ -222,9 +232,9 @@ struct WordNetwork: Sendable {
         for _ in 0..<maxDepth where found.count < limit && !frontier.isEmpty {
             var next: [Int] = []
             for current in frontier {
-                // Stronger links first, so ties prefer the solid route.
+                // My own links first, then stronger ones, so ties prefer the route I made or the solid one.
                 let ordered = linksOf[current].sorted {
-                    LinkState(states[links[$0].a], states[links[$0].b]) < LinkState(states[links[$1].a], states[links[$1].b])
+                    (links[$0].mine ? 0 : 1, strength($0)) < (links[$1].mine ? 0 : 1, strength($1))
                 }
                 for l in ordered {
                     let other = links[l].other(current)
@@ -305,6 +315,20 @@ struct NetworkVectors: Sendable {
         dims = uint32(at: 7)
         guard data.count == 15 + count * dims else { return nil }
         values = data.subdata(in: 15..<data.count).map { Int8(bitPattern: $0) }
+    }
+
+    /// Node `i`'s vector, scaled to length 1.
+    func vector(at i: Int) -> [Float] {
+        let raw = values[(i * dims)..<((i + 1) * dims)].map { Float($0) }
+        let norm = max(1e-6, raw.reduce(0) { $0 + $1 * $1 }.squareRoot())
+        return raw.map { $0 / norm }
+    }
+
+    static func cosine(_ a: [Float], _ b: [Float]) -> Float {
+        guard a.count == b.count, !a.isEmpty else { return -1 }
+        var dot: Float = 0, na: Float = 0, nb: Float = 0
+        for i in a.indices { dot += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i] }
+        return dot / max(1e-6, (na * nb).squareRoot())
     }
 
     /// The `limit` nodes whose meaning is closest to `vector`, best first.

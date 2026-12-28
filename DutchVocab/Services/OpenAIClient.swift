@@ -138,7 +138,13 @@ enum OpenAIClient {
     /// Cheap call that verifies the key works.
     /// Meaning vector of a short text (same model and size as the shipped network vectors).
     static func embedding(_ text: String, key: String) async throws -> [Float] {
-        let body: [String: Any] = ["model": "text-embedding-3-small", "dimensions": 512, "input": [text]]
+        guard let first = try await embeddings([text], key: key).first else { throw OpenAIError.badResponse }
+        return first
+    }
+
+    /// Meaning vectors of several texts in one call, in order.
+    static func embeddings(_ texts: [String], key: String) async throws -> [[Float]] {
+        let body: [String: Any] = ["model": "text-embedding-3-small", "dimensions": 512, "input": texts]
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/embeddings")!)
         request.httpMethod = "POST"
         request.timeoutInterval = 60
@@ -148,9 +154,11 @@ enum OpenAIClient {
         let (data, response) = try await URLSession.shared.data(for: request)
         try check(response, data)
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let first = (json["data"] as? [[String: Any]])?.first,
-              let vector = first["embedding"] as? [NSNumber] else { throw OpenAIError.badResponse }
-        return vector.map(\.floatValue)
+              let rows = json["data"] as? [[String: Any]], rows.count == texts.count else { throw OpenAIError.badResponse }
+        return try rows.sorted { ($0["index"] as? Int ?? 0) < ($1["index"] as? Int ?? 0) }.map { row in
+            guard let vector = row["embedding"] as? [NSNumber] else { throw OpenAIError.badResponse }
+            return vector.map(\.floatValue)
+        }
     }
 
     static func testKey(_ key: String) async throws {

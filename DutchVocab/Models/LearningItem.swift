@@ -98,6 +98,8 @@ final class LearningItem {
     var wordClass: String = ""
     /// Word web: words around this one (family, phrases, words the learner knows); nil until asked.
     var wordWeb: [WebNode]? = nil
+    /// Meaning vector (512 numbers) of a word I added, so later words can link to it (N1a); nil for core words.
+    var meaningVector: [Float]? = nil
 
     // Spaced repetition state (used from S2).
     var dueDate: Date?

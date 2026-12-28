@@ -402,6 +402,8 @@ struct ReviewView: View {
         }
         if isPractice { item.applyPractice(answer) } else { item.applyReview(answer) }
         try? context.save()
+        // N1: words recalled together strengthen the link between them; a miss weakens its links.
+        LinkStrength.record(answer, for: item, in: context)
         switch answer {
         case .yes: tally.knew += 1
         case .almost: tally.almost += 1

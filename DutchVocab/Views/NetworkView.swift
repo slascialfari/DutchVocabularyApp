@@ -13,10 +13,12 @@ struct NetworkView: View {
 
     @Environment(\.modelContext) private var context
     @Query private var extraLinks: [NetworkLink]
+    @Query private var memories: [LinkMemory]
+    @State private var linkItFor: LearningItem?
     @State private var showAll = ProcessInfo.processInfo.arguments.contains("-networkAll")
     @State private var selected: Int?
     @State private var cardExpanded = ProcessInfo.processInfo.arguments.contains("-networkExpanded")
-    @State private var showLinks = false
+    @State private var showLinks = ProcessInfo.processInfo.arguments.contains("-networkLinks")
     @State private var query = ""
     @FocusState private var searching: Bool
     @State private var pending: PendingWord?
@@ -42,7 +44,8 @@ struct NetworkView: View {
         WordNetwork.shared.merged(
             extras: items.filter(\.isUserAdded).map { WordNetwork.Extra(key: $0.key) },
             links: extraLinks.map {
-                WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(rawValue: $0.kind) ?? .close, reason: $0.reason)
+                WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(rawValue: $0.kind) ?? .close, reason: $0.reason,
+                                      mine: $0.mine)
             })
     }
 
@@ -51,14 +54,23 @@ struct NetworkView: View {
         let byKey = Dictionary(items.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let states = network.keys.map { byKey[$0]?.mapState() ?? .unseen }
         let visible = network.visible(states: states, all: showAll)
+        let memoryByKey = Dictionary(memories.map { ($0.key, (interval: $0.intervalDays, due: $0.dueDate)) },
+                                     uniquingKeysWith: { a, _ in a })
+        let linkStates = network.links.map { link in
+            LinkStrength.state(words: LinkState(states[link.a], states[link.b]),
+                               memory: memoryByKey.isEmpty ? nil : memoryByKey[LinkStrength.key(network.keys[link.a], network.keys[link.b])])
+        }
         let scene = NetworkScene(
             network: network, states: states, visible: visible,
-            labels: network.keys.map { byKey[$0]?.dutch ?? $0 })
-        let focus = selected.flatMap { $0 < network.keys.count ? network.focus(on: $0, states: states) : nil }
+            labels: network.keys.map { byKey[$0]?.dutch ?? $0 }, linkStates: linkStates)
+        let focus = selected.flatMap {
+            $0 < network.keys.count ? network.focus(on: $0, states: states, linkStates: linkStates) : nil
+        }
         let loose = network.keys.indices.filter { network.isLoose($0) && byKey[network.keys[$0]]?.isUserAdded == true }
 
         VStack(spacing: 0) {
-            header(network: network, states: states, loose: loose, byKey: byKey, focused: selected != nil)
+            header(network: network, states: states, linkStates: linkStates, loose: loose, byKey: byKey,
+                   focused: selected != nil)
             ZStack(alignment: .bottom) {
                 NetworkCanvas(scene: scene, focus: focus, pulse: pulse, bottomInset: bottomInset) { node in
                     searching = false
@@ -103,6 +115,16 @@ struct NetworkView: View {
         }
         .background(NetworkCanvas.space)
         .environment(\.colorScheme, .dark)
+        .sheet(item: $linkItFor) { item in
+            let network = network
+            let linked = Set((network.index[item.key].map { node in
+                network.linksOf[node].map { network.keys[network.links[$0].other(node)] } } ?? []))
+            LinkItSheet(item: item, linked: linked, nearby: Self.nearby(item.key, in: network)) { partner in
+                withAnimation(.snappy) { cardExpanded = true; showLinks = true }
+                focusWhenReady = item.key
+                _ = partner
+            }
+        }
         .onChange(of: network.keys.count + network.links.count) { _, _ in
             guard let key = focusWhenReady, let node = network.index[key] else { return }
             focusWhenReady = nil
@@ -123,6 +145,11 @@ struct NetworkView: View {
             if let i = args.firstIndex(of: "-networkSelect"), i + 1 < args.count, let node = network.index[args[i + 1]] {
                 try? await Task.sleep(for: .seconds(0.6))
                 select(node)
+                // `-networkLinkIt` then opens Link it for that word.
+                if args.contains("-networkLinkIt") {
+                    try? await Task.sleep(for: .seconds(1))
+                    linkItFor = byKey[network.keys[node]]
+                }
                 if args.contains("-networkRateDemo"), let item = byKey[network.keys[node]] {
                     try? await Task.sleep(for: .seconds(1.6))
                     rate(item, node: node, .yes)
@@ -134,10 +161,10 @@ struct NetworkView: View {
 
     // MARK: Header, search and legend
 
-    private func header(network: WordNetwork, states: [MapState], loose: [Int], byKey: [String: LearningItem],
-                        focused: Bool) -> some View {
+    private func header(network: WordNetwork, states: [MapState], linkStates: [LinkState], loose: [Int],
+                        byKey: [String: LearningItem], focused: Bool) -> some View {
         let seen = states.filter { $0 != .unseen }.count
-        let solid = network.links.filter { LinkState(states[$0.a], states[$0.b]) == .solid }.count
+        let solid = linkStates.filter { $0 == .solid }.count
         return VStack(alignment: .leading, spacing: 10) {
             if !focused {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -304,9 +331,10 @@ struct NetworkView: View {
                       byKey: [String: LearningItem]) -> some View {
         let network = scene.network
         let state = scene.states[node]
-        let neighbours = network.linksOf[node]
-            .map { network.links[$0] }
-            .sorted { scene.states[$0.other(node)] < scene.states[$1.other(node)] }
+        let neighbours = network.linksOf[node].sorted {
+            (network.links[$0].mine ? 0 : 1, scene.states[network.links[$0].other(node)])
+                < (network.links[$1].mine ? 0 : 1, scene.states[network.links[$1].other(node)])
+        }
         let loose = network.isLoose(node) && item.isUserAdded
         return VStack(alignment: .leading, spacing: 10) {
             Button {
@@ -328,6 +356,18 @@ struct NetworkView: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if state != .unseen {
+                        Button {
+                            linkItFor = item
+                        } label: {
+                            Image(systemName: "link.badge.plus")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(width: 34, height: 34)
+                                .background(Color(.tertiarySystemFill), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Link it to a word I know")
+                    }
                     Image(systemName: "chevron.up")
                         .font(.subheadline.weight(.semibold))
                         .rotationEffect(.degrees(cardExpanded ? 180 : 0))
@@ -369,10 +409,12 @@ struct NetworkView: View {
                 if showLinks {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            ForEach(neighbours, id: \.self) { link in
+                            ForEach(neighbours, id: \.self) { l in
+                                let link = network.links[l]
                                 let other = link.other(node)
                                 Button { select(other) } label: {
-                                    linkRow(link, other: other, scene: scene, item: byKey[network.keys[other]])
+                                    linkRow(link, state: scene.linkStates[l], other: other, scene: scene,
+                                            item: byKey[network.keys[other]])
                                 }
                                 .buttonStyle(.plain)
                             }
@@ -494,14 +536,21 @@ struct NetworkView: View {
         }
     }
 
-    private func linkRow(_ link: WordNetwork.Link, other: Int, scene: NetworkScene, item: LearningItem?) -> some View {
+    private func linkRow(_ link: WordNetwork.Link, state: LinkState, other: Int, scene: NetworkScene,
+                         item: LearningItem?) -> some View {
         HStack(spacing: 10) {
-            LinkSwatch(state: LinkState(scene.states[link.a], scene.states[link.b]))
+            LinkSwatch(state: state)
             Circle().fill(NetworkDrawing.color(scene.states[other])).frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(item?.dutch ?? scene.network.keys[other]).font(.subheadline.weight(.medium))
                     Text(link.kind.label).font(.caption2).foregroundStyle(.secondary)
+                    if link.mine {
+                        Text("my link").font(.caption2.weight(.semibold))
+                            .padding(.horizontal, 6).padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.35), in: Capsule())
+                    }
+                    Text(state.label.lowercased()).font(.caption2).foregroundStyle(.tertiary)
                 }
                 Text(link.reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
@@ -539,6 +588,9 @@ struct NetworkView: View {
         withAnimation(.snappy) {
             pending = nil
             selected = node
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-networkLinks") { return }
+            #endif
             showLinks = false
         }
     }
@@ -634,6 +686,20 @@ struct NetworkView: View {
         try? context.save()
     }
 
+    /// Words one and then two links away from `key`.
+    private static func nearby(_ key: String, in network: WordNetwork) -> [String] {
+        guard let node = network.index[key] else { return [] }
+        let first = network.linksOf[node].map { network.links[$0].other(node) }
+        var seen = Set(first + [node])
+        var second: [Int] = []
+        for n in first {
+            for l in network.linksOf[n] where seen.insert(network.links[l].other(n)).inserted {
+                second.append(network.links[l].other(n))
+            }
+        }
+        return (first + second).map { network.keys[$0] }
+    }
+
     private static func tint(_ answer: QuickAnswer) -> Color {
         switch answer {
         case .no: MapState.notKnown.color
@@ -679,6 +745,8 @@ struct NetworkScene {
     let states: [MapState]
     let visible: [Bool]
     let labels: [String]
+    /// Each link's strength now (its words, held back by its own memory).
+    let linkStates: [LinkState]
 }
 
 // MARK: - Camera
@@ -833,6 +901,7 @@ struct NetworkCanvas: View {
             }
             return
         }
+        let oldReach = shownLayout.values.map { ($0 * $0).sum().squareRoot() }.max() ?? 0
         previous = old == nil ? nil : shown
         previousLayout = old == nil ? [:] : shownLayout
         shown = new
@@ -841,12 +910,13 @@ struct NetworkCanvas: View {
         let p = scene.network.positions[new.node]
         // Zoom so the whole constellation fits the free space.
         let reach = shownLayout.values.map { ($0 * $0).sum().squareRoot() }.max() ?? 0.64
-        let fit = min(1.2, 1.1 / max(reach, 0.64))
+        let fit = min(1.2, 0.95 / max(reach, 0.64))
         Task { @MainActor in
             withAnimation(.easeInOut(duration: 0.75)) {
                 cam.focus = 1
                 cam.swap = 1
-                cam.zoom = old == nil ? fit : cam.zoom
+                // A new word: fit it. The same word with a bigger constellation (new links): zoom out if needed.
+                if old?.node != new.node { cam.zoom = fit } else if reach > oldReach + 0.01 { cam.zoom = min(cam.zoom, fit) }
                 (cam.px, cam.py, cam.pz) = (Double(p.x), Double(p.y), Double(p.z))
             } completion: {
                 if shown == new { previous = nil; previousLayout = [:] }
@@ -1003,7 +1073,7 @@ struct NetworkDrawing: View, Animatable {
             for (index, link) in network.links.enumerated() where g.isVisible(link.a) && g.isVisible(link.b) {
                 let a = p[link.a], b = p[link.b]
                 guard a.inFront, b.inFront else { continue }
-                let state = LinkState(scene.states[link.a], scene.states[link.b])
+                let state = scene.linkStates[index]
                 if g.weight[link.a] > 0.5, g.weight[link.b] > 0.5 {
                     if pathSet.contains(index) { pathLinks.addLines([a.point, b.point]) }
                     focusLinks[state, default: Path()].addLines([a.point, b.point])
