@@ -107,6 +107,74 @@ struct WordNetwork: Sendable {
         return WordNetwork(keys: keys, positions: positions, links: links)
     }
 
+    // MARK: Words added after the build
+
+    /// A word I added and the links made for it since (stored in SwiftData).
+    struct Extra: Sendable {
+        let key: String
+    }
+
+    struct ExtraLink: Sendable {
+        let a: String
+        let b: String
+        let kind: LinkKind
+        let reason: String
+    }
+
+    /// This network plus my own words: a linked word sits among the words it links to, a word
+    /// with no links yet floats on the outside, waiting to be linked.
+    func merged(extras: [Extra], links extraLinks: [ExtraLink]) -> WordNetwork {
+        let newKeys = extras.map(\.key).filter { index[$0] == nil }
+        guard !newKeys.isEmpty || !extraLinks.isEmpty else { return self }
+        var keys = self.keys
+        var positions = self.positions
+        var allIndex = index
+        for key in newKeys where allIndex[key] == nil {
+            allIndex[key] = keys.count
+            keys.append(key)
+            positions.append(.zero)
+        }
+        var seen = Set(links.map { Self.pair($0.a, $0.b) })
+        var links = self.links
+        var neighbours: [Int: [Int]] = [:]
+        for link in extraLinks {
+            guard let a = allIndex[link.a], let b = allIndex[link.b], a != b, seen.insert(Self.pair(a, b)).inserted else { continue }
+            links.append(Link(a: a, b: b, kind: link.kind, reason: link.reason))
+            neighbours[a, default: []].append(b)
+            neighbours[b, default: []].append(a)
+        }
+        // Place new words: twice, so a word linked only to another new word still finds its spot.
+        let base = self.keys.count
+        var placed = Set(0..<base)
+        for _ in 0..<2 {
+            for i in base..<keys.count where !placed.contains(i) {
+                let anchors = (neighbours[i] ?? []).filter(placed.contains)
+                guard !anchors.isEmpty else { continue }
+                let mean = anchors.map { positions[$0] }.reduce(SIMD3<Float>.zero, +) / Float(anchors.count)
+                positions[i] = mean + Self.direction(keys[i]) * 0.1
+                placed.insert(i)
+            }
+        }
+        for i in base..<keys.count where !placed.contains(i) {
+            positions[i] = Self.direction(keys[i]) * 1.3
+        }
+        return WordNetwork(keys: keys, positions: positions, links: links)
+    }
+
+    /// Words added after the build with no links yet.
+    func isLoose(_ node: Int) -> Bool { linksOf[node].isEmpty }
+
+    private static func pair(_ a: Int, _ b: Int) -> Int { min(a, b) * 1_000_000 + max(a, b) }
+
+    /// A fixed direction for a key (FNV-1a hash), so a word always lands in the same place.
+    static func direction(_ key: String) -> SIMD3<Float> {
+        var h: UInt64 = 0xcbf29ce484222325
+        for byte in key.utf8 { h = (h ^ UInt64(byte)) &* 0x100000001b3 }
+        let u = Float(h & 0xFFFF) / 65535, v = Float((h >> 16) & 0xFFFF) / 65535
+        let theta = 2 * Float.pi * u, z = 2 * v - 1, r = (1 - z * z).squareRoot()
+        return SIMD3(r * cos(theta), r * sin(theta), z)
+    }
+
     /// What stays sharp when I focus on a word: the word, every word linked to it, and the shortest
     /// paths to it from words I know (as memory recalls it: from the familiar towards the new).
     struct Focus: Sendable, Equatable {
@@ -178,18 +246,20 @@ struct WordNetwork: Sendable {
         }
     }
 
+    /// Lowercased, without a leading article.
+    static func bare(_ s: String) -> String {
+        let lower = s.lowercased()
+        for article in ["de ", "het ", "een "] where lower.hasPrefix(article) { return String(lower.dropFirst(article.count)) }
+        return lower
+    }
+
     /// Words whose Dutch or English starts with (then contains) the query, for search.
     func search(_ query: String, labels: [String], glosses: [String], limit: Int = 8) -> [Int] {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         guard !q.isEmpty else { return [] }
-        func bare(_ s: String) -> String {
-            let lower = s.lowercased()
-            for article in ["de ", "het ", "een "] where lower.hasPrefix(article) { return String(lower.dropFirst(article.count)) }
-            return lower
-        }
         var scored: [(Int, Int)] = []
         for i in keys.indices {
-            let dutch = labels[i].lowercased(), word = bare(labels[i]), english = glosses[i].lowercased()
+            let dutch = labels[i].lowercased(), word = Self.bare(labels[i]), english = glosses[i].lowercased()
             let score = if word.hasPrefix(q) || dutch.hasPrefix(q) { 0 }
                 else if dutch.contains(q) { 1 }
                 else if english.hasPrefix(q) { 2 }
@@ -210,5 +280,44 @@ struct WordNetwork: Sendable {
             shown[link.b] = true
         }
         return shown
+    }
+}
+
+/// Meaning vectors of the core words (built with the network, same order as its nodes),
+/// to find the closest core words to a word I add.
+struct NetworkVectors: Sendable {
+    let count: Int
+    let dims: Int
+    let values: [Int8]
+
+    static let shared: NetworkVectors? = {
+        guard let url = Bundle.main.url(forResource: "network_vectors", withExtension: "bin"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return NetworkVectors(data)
+    }()
+
+    init?(_ data: Data) {
+        guard data.count >= 15, data.prefix(3) == Data("NV1".utf8) else { return nil }
+        func uint32(at offset: Int) -> Int {
+            Int(data.subdata(in: offset..<offset + 4).withUnsafeBytes { $0.loadUnaligned(as: UInt32.self) }.littleEndian)
+        }
+        count = uint32(at: 3)
+        dims = uint32(at: 7)
+        guard data.count == 15 + count * dims else { return nil }
+        values = data.subdata(in: 15..<data.count).map { Int8(bitPattern: $0) }
+    }
+
+    /// The `limit` nodes whose meaning is closest to `vector`, best first.
+    func nearest(to vector: [Float], limit: Int) -> [Int] {
+        guard vector.count == dims else { return [] }
+        var scores: [(Int, Float)] = []
+        scores.reserveCapacity(count)
+        for i in 0..<count {
+            var dot: Float = 0
+            let start = i * dims
+            for d in 0..<dims { dot += Float(values[start + d]) * vector[d] }
+            scores.append((i, dot))
+        }
+        return scores.sorted { $0.1 > $1.1 }.prefix(limit).map(\.0)
     }
 }

@@ -124,5 +124,5 @@ struct RootView: View {
 
 #Preview {
     RootView()
-        .modelContainer(for: [LearningItem.self, SavedText.self, Story.self], inMemory: true)
+        .modelContainer(for: [LearningItem.self, SavedText.self, Story.self, NetworkLink.self], inMemory: true)
 }

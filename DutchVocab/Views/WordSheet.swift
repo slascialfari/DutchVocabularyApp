@@ -96,6 +96,8 @@ struct WordSheet: View {
                 new.theme = lookedUp?.theme ?? ""
                 context.insert(new)
                 new.markNotKnown()
+                // N1a: link it into the network in the background (one AI call).
+                Task { try? await NetworkLinker.shared.link(new, in: context) }
                 // From a story the meaning came from its glossary: look up level, type and theme now.
                 if lookedUp == nil {
                     let token = word.token, sentence = word.sentence

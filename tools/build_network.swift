@@ -325,5 +325,23 @@ struct BuildNetwork {
         let data = try JSONSerialization.data(withJSONObject: out)
         try data.write(to: URL(fileURLWithPath: "DutchVocab/Resources/network.json"))
         print("wrote DutchVocab/Resources/network.json (\(data.count / 1024) KB)")
+
+        // Meaning vectors of the same words in the same order, so the app can find a new word's
+        // nearest core words with one embedding call. "NV1", count, dims (UInt32), scale (Float32), Int8s.
+        let dims = 512
+        let vectors = items.map { item -> [Float] in
+            let v = emb[item.key] ?? [Float](repeating: 0, count: dims)
+            let norm = max(1e-9, sqrt(v.reduce(0) { $0 + $1 * $1 }))
+            return v.map { $0 / norm }
+        }
+        let maxAbs = vectors.flatMap { $0 }.map(abs).max() ?? 1
+        let scale = Float(127) / maxAbs
+        var bin = Data("NV1".utf8)
+        withUnsafeBytes(of: UInt32(items.count).littleEndian) { bin.append(contentsOf: $0) }
+        withUnsafeBytes(of: UInt32(dims).littleEndian) { bin.append(contentsOf: $0) }
+        withUnsafeBytes(of: scale.bitPattern.littleEndian) { bin.append(contentsOf: $0) }
+        for v in vectors { bin.append(contentsOf: v.map { UInt8(bitPattern: Int8(max(-127, min(127, ($0 * scale).rounded())))) }) }
+        try bin.write(to: URL(fileURLWithPath: "DutchVocab/Resources/network_vectors.bin"))
+        print("wrote DutchVocab/Resources/network_vectors.bin (\(bin.count / 1024) KB)")
     }
 }

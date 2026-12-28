@@ -66,6 +66,33 @@ struct NetworkTests {
         #expect(network.search("  ", labels: labels, glosses: glosses).isEmpty)
     }
 
+    @Test func addedWordsJoinNearTheirLinksOrFloatLoose() throws {
+        let network = try WordNetwork.decode(Data(chain.utf8))
+        let merged = network.merged(
+            extras: [.init(key: "de kassa"), .init(key: "het nachtje"), .init(key: "het huis")],
+            links: [.init(a: "de kassa", b: "het huis", kind: .scene, reason: "x"),
+                    .init(a: "de kassa", b: "de tuin", kind: .scene, reason: "y"),
+                    .init(a: "de kassa", b: "het huis", kind: .close, reason: "duplicate")])
+        #expect(merged.keys.count == 6)                     // het huis was already there
+        let kassa = try #require(merged.index["de kassa"])
+        let nachtje = try #require(merged.index["het nachtje"])
+        #expect(merged.linksOf[kassa].count == 2)
+        #expect(!merged.isLoose(kassa))
+        #expect(merged.isLoose(nachtje))
+        // Between huis (0,0,0) and tuin (1,0,0), give or take the small offset.
+        #expect(abs(merged.positions[kassa].x - 0.5) < 0.15)
+        // Loose words sit on the outside.
+        let p = merged.positions[nachtje]
+        #expect(abs((p * p).sum().squareRoot() - 1.3) < 0.01)
+    }
+
+    @Test func linkerCandidatesAddSpellingMatches() {
+        let picked = NetworkLinker.candidates(
+            for: (key: "de kassabon", dutch: "de kassabon"),
+            nearest: ["betalen", "de kassabon"], others: ["de kassa", "de bon", "het huis"])
+        #expect(picked == ["betalen", "de kassa"])            // itself left out; "bon" is too short to match
+    }
+
     @Test func bundledNetworkMatchesTheSeed() throws {
         let network = WordNetwork.shared
         #expect(network.keys.count > 1500)

@@ -231,7 +231,7 @@ struct ReviewView: View {
                     if item.isTricky || item.wordWeb != nil, item.drill?.style != .web {
                         WebBox(item: item).padding(.top, 2)
                     }
-                    if WordNetwork.shared.index[item.key] != nil {
+                    if WordNetwork.shared.index[item.key] != nil || item.isUserAdded {
                         Button {
                             networkRequest = NetworkRequest(key: item.key)
                         } label: {

@@ -4,56 +4,111 @@ import SwiftUI
 /// N3: the Progress tab's Network view. Every word I've seen sits in a 3D web, coloured like the map;
 /// links take the strength of their weaker word. Grey words next to mine (the frontier) wait to be lit.
 /// Tapping a word focuses it: its links and the paths to it from words I know stay sharp, the rest
-/// of the network moves away and blurs.
+/// of the network moves away and blurs. Search finds any word: one in the network, one from the
+/// 100,000-word list, or anything I type, which is looked up, added and linked in (N1a).
 struct NetworkView: View {
     let items: [LearningItem]
     /// Open focused on this word (from a lesson card).
     var startKey: String? = nil
 
     @Environment(\.modelContext) private var context
+    @Query private var extraLinks: [NetworkLink]
     @State private var showAll = ProcessInfo.processInfo.arguments.contains("-networkAll")
     @State private var selected: Int?
+    @State private var cardExpanded = ProcessInfo.processInfo.arguments.contains("-networkExpanded")
+    @State private var showLinks = false
     @State private var query = ""
     @FocusState private var searching: Bool
+    @State private var pending: PendingWord?
+    @State private var linking: Set<String> = []
+    @State private var linkError: String?
+    @State private var bottomInset: CGFloat = 0
+    /// A word just added: focused as soon as it appears in the network.
+    @State private var focusWhenReady: String?
     @State private var pulse: (node: Int, id: Int)?
-    @State private var showLinks = false
     @State private var given: [String: QuickAnswer] = [:]
     @State private var before: [String: ScheduleSnapshot] = [:]
 
-    private let network = WordNetwork.shared
+    /// A word found by search that isn't in the network yet, while it's looked up and added.
+    struct PendingWord: Equatable {
+        var token: String
+        var result: WordLookup.Result?
+        var error: String?
+        var adding = false
+    }
+
+    /// The shipped network plus the words I added and their links.
+    private var network: WordNetwork {
+        WordNetwork.shared.merged(
+            extras: items.filter(\.isUserAdded).map { WordNetwork.Extra(key: $0.key) },
+            links: extraLinks.map {
+                WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(rawValue: $0.kind) ?? .close, reason: $0.reason)
+            })
+    }
 
     var body: some View {
+        let network = network
         let byKey = Dictionary(items.map { ($0.key, $0) }, uniquingKeysWith: { a, _ in a })
         let states = network.keys.map { byKey[$0]?.mapState() ?? .unseen }
         let visible = network.visible(states: states, all: showAll)
         let scene = NetworkScene(
             network: network, states: states, visible: visible,
             labels: network.keys.map { byKey[$0]?.dutch ?? $0 })
-        let focus = selected.map { network.focus(on: $0, states: states) }
+        let focus = selected.flatMap { $0 < network.keys.count ? network.focus(on: $0, states: states) : nil }
+        let loose = network.keys.indices.filter { network.isLoose($0) && byKey[network.keys[$0]]?.isUserAdded == true }
 
         VStack(spacing: 0) {
-            header(states: states, visible: visible, focused: selected != nil)
+            header(network: network, states: states, loose: loose, byKey: byKey, focused: selected != nil)
             ZStack(alignment: .bottom) {
-                NetworkCanvas(scene: scene, focus: focus, pulse: pulse) { node in
+                NetworkCanvas(scene: scene, focus: focus, pulse: pulse, bottomInset: bottomInset) { node in
                     searching = false
-                    withAnimation(.snappy) { selected = node }
+                    if let node {
+                        select(node)
+                    } else if selected != nil {
+                        withAnimation(.snappy) { cardExpanded = false; showLinks = false }
+                    }
                 }
 
-                if let node = selected, let item = byKey[network.keys[node]], let focus {
-                    card(node: node, item: item, focus: focus, scene: scene, byKey: byKey)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                } else if query.isEmpty {
-                    legend
+                VStack(spacing: 0) {
+                    if let pending {
+                        pendingCard(pending, network: network)
+                    } else if let node = selected, let item = byKey[network.keys[node]], let focus {
+                        card(node: node, item: item, focus: focus, scene: scene, byKey: byKey)
+                    } else if query.isEmpty {
+                        legend
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomInset = $0 }
+
+                if selected != nil, query.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { selected = nil }
+                    } label: {
+                        Label("Whole network", systemImage: "chevron.left")
+                            .font(.subheadline.weight(.medium))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.ultraThinMaterial, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
 
                 if !query.isEmpty {
-                    results(scene: scene, byKey: byKey)
+                    results(network: network, scene: scene, byKey: byKey)
                         .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
         }
         .background(NetworkCanvas.space)
         .environment(\.colorScheme, .dark)
+        .onChange(of: network.keys.count + network.links.count) { _, _ in
+            guard let key = focusWhenReady, let node = network.index[key] else { return }
+            focusWhenReady = nil
+            select(node)
+            pulse = (node, (pulse?.id ?? 0) + 1)
+        }
         .task {
             if let startKey, let node = network.index[startKey] {
                 try? await Task.sleep(for: .seconds(0.35))
@@ -61,9 +116,10 @@ struct NetworkView: View {
             }
             #if DEBUG
             // Simulator only: `-networkSelect KEY` focuses that word; `-networkRateDemo` then rates it ✓;
-            // `-networkSearch TEXT` types a search.
+            // `-networkSearch TEXT` types a search; `-networkLookup TEXT` looks a word up to add it.
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-networkSearch"), i + 1 < args.count { query = args[i + 1] }
+            if let i = args.firstIndex(of: "-networkLookup"), i + 1 < args.count { lookUp(args[i + 1]) }
             if let i = args.firstIndex(of: "-networkSelect"), i + 1 < args.count, let node = network.index[args[i + 1]] {
                 try? await Task.sleep(for: .seconds(0.6))
                 select(node)
@@ -78,34 +134,58 @@ struct NetworkView: View {
 
     // MARK: Header, search and legend
 
-    private func header(states: [MapState], visible: [Bool], focused: Bool) -> some View {
+    private func header(network: WordNetwork, states: [MapState], loose: [Int], byKey: [String: LearningItem],
+                        focused: Bool) -> some View {
         let seen = states.filter { $0 != .unseen }.count
         let solid = network.links.filter { LinkState(states[$0.a], states[$0.b]) == .solid }.count
         return VStack(alignment: .leading, spacing: 10) {
             if !focused {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(seen)").font(.title3.bold())
-                Text("words").foregroundStyle(.secondary)
-                Text("\(solid)").font(.title3.bold()).padding(.leading, 8)
-                Text("solid links").foregroundStyle(.secondary)
-                Spacer()
-                Button {
-                    withAnimation { showAll.toggle() }
-                } label: {
-                    Label(showAll ? "All grey" : "Grey nearby", systemImage: showAll ? "circle.grid.3x3.fill" : "circle.grid.3x3")
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    (Text("\(seen)").font(.title3.bold()) + Text(" words   ").foregroundStyle(.secondary)
+                        + Text("\(solid)").font(.title3.bold()) + Text(" solid links").foregroundStyle(.secondary))
                         .lineLimit(1)
-                        .font(.caption.weight(.medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color(.tertiarySystemFill), in: Capsule())
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
+                    Button {
+                        withAnimation { showAll.toggle() }
+                    } label: {
+                        Label(showAll ? "All grey" : "Nearby", systemImage: showAll ? "circle.grid.3x3.fill" : "circle.grid.3x3")
+                            .lineLimit(1)
+                            .fixedSize()
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shows every grey word, or only the ones next to mine")
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Shows every grey word, or only the ones next to mine")
-            }
+                if !loose.isEmpty {
+                    let words = loose.compactMap { byKey[network.keys[$0]] }
+                    Button {
+                        Task { for item in words { await link(item) } }
+                    } label: {
+                        HStack(spacing: 8) {
+                            if !linking.isEmpty { ProgressView().controlSize(.small) }
+                            Image(systemName: "point.3.connected.trianglepath.dotted")
+                            Text(linking.isEmpty
+                                 ? "Link my \(words.count) added word\(words.count == 1 ? "" : "s") into the network"
+                                 : "Linking \(linking.count == 1 ? (linking.first ?? "") : "words")…")
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(MapState.notKnown.color.opacity(0.22), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!linking.isEmpty)
+                }
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Find a word", text: $query)
+                TextField("Find or add a word", text: $query)
                     .focused($searching)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -129,39 +209,69 @@ struct NetworkView: View {
         .padding(.bottom, 8)
     }
 
-    private func results(scene: NetworkScene, byKey: [String: LearningItem]) -> some View {
+    /// Search results: words in the network, then words from the frequency list that aren't in it,
+    /// then "Look up" for whatever I typed.
+    private func results(network: WordNetwork, scene: NetworkScene, byKey: [String: LearningItem]) -> some View {
         let glosses = network.keys.map { byKey[$0]?.english ?? "" }
-        let found = network.search(query, labels: scene.labels, glosses: glosses)
-        return VStack(alignment: .leading, spacing: 0) {
-            if found.isEmpty {
-                Text("No word in the network matches “\(query)”.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(14)
-            }
-            ForEach(found, id: \.self) { node in
-                Button {
-                    query = ""
-                    searching = false
-                    select(node)
-                } label: {
-                    HStack(spacing: 10) {
+        let found = network.search(query, labels: scene.labels, glosses: glosses, limit: 6)
+        let inNetwork = Set(scene.labels.map { WordNetwork.bare($0) })
+        let listed = FrequencyTable.shared.words(startingWith: WordNetwork.bare(query), limit: 30)
+            .filter { !inNetwork.contains($0.word) }
+            .prefix(4)
+        let typed = query.trimmingCharacters(in: .whitespaces)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(found, id: \.self) { node in
+                    resultRow {
+                        query = ""
+                        searching = false
+                        select(node)
+                    } label: {
                         Circle().fill(NetworkDrawing.color(scene.states[node])).frame(width: 9, height: 9)
                         Text(scene.labels[node]).font(.body.weight(.medium))
                         Text(glosses[node]).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .contentShape(Rectangle())
+                    Divider().padding(.leading, 33)
                 }
-                .buttonStyle(.plain)
-                if node != found.last { Divider().padding(.leading, 33) }
+                if !listed.isEmpty {
+                    Text("Not in my network yet").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+                    ForEach(Array(listed), id: \.word) { entry in
+                        resultRow { lookUp(entry.word) } label: {
+                            Image(systemName: "plus.circle").foregroundStyle(.secondary).frame(width: 9)
+                            Text(entry.word).font(.body.weight(.medium))
+                            Text("#\(entry.rank.formatted()) in the word list").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Divider().padding(.leading, 33)
+                    }
+                }
+                if typed.count >= 2 {
+                    resultRow { lookUp(typed) } label: {
+                        Image(systemName: "sparkle.magnifyingglass").foregroundStyle(.secondary).frame(width: 9)
+                        Text("Look up “\(typed)” and add it").font(.body.weight(.medium))
+                    }
+                }
             }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 440)
+        .fixedSize(horizontal: false, vertical: true)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         .padding(.horizontal, 12)
         .padding(.top, 4)
+    }
+
+    private func resultRow<Label: View>(action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                label()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var legend: some View {
@@ -188,62 +298,76 @@ struct NetworkView: View {
 
     // MARK: Word card
 
+    /// Compact by default (the word, its meaning and the main action) so the focus stays visible;
+    /// the chevron opens the paths and links. Closing it never leaves the focus: "Whole network" does.
     private func card(node: Int, item: LearningItem, focus: WordNetwork.Focus, scene: NetworkScene,
                       byKey: [String: LearningItem]) -> some View {
+        let network = scene.network
         let state = scene.states[node]
         let neighbours = network.linksOf[node]
             .map { network.links[$0] }
             .sorted { scene.states[$0.other(node)] < scene.states[$1.other(node)] }
+        let loose = network.isLoose(node) && item.isUserAdded
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.dutch).font(.title2.bold())
-                    Text(item.english).foregroundStyle(.secondary).lineLimit(1)
-                    HStack(spacing: 6) {
-                        Circle().fill(NetworkDrawing.color(state)).frame(width: 9, height: 9)
-                        Text(state.label).font(.caption.weight(.medium))
-                        Text("· \(item.cefr)").font(.caption).foregroundStyle(.secondary)
+            Button {
+                withAnimation(.snappy) { cardExpanded.toggle(); if !cardExpanded { showLinks = false } }
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(item.dutch).font(.title3.bold())
+                            Text(item.english).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        HStack(spacing: 6) {
+                            Circle().fill(NetworkDrawing.color(state)).frame(width: 9, height: 9)
+                            Text(state.label).font(.caption.weight(.medium))
+                            Text("· \(item.cefr)").font(.caption).foregroundStyle(.secondary)
+                            if item.isUserAdded {
+                                Text("· added by me").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }
-                }
-                Spacer()
-                Button {
-                    withAnimation(.snappy) { selected = nil }
-                } label: {
-                    Image(systemName: "xmark")
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.up")
                         .font(.subheadline.weight(.semibold))
+                        .rotationEffect(.degrees(cardExpanded ? 180 : 0))
                         .frame(width: 34, height: 34)
                         .background(Color(.tertiarySystemFill), in: Circle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close")
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.dutch), \(item.english), \(state.label)")
+            .accessibilityHint(cardExpanded ? "Shows less" : "Shows paths and links")
 
             if state == .unseen || given[item.key] != nil {
                 quickRate(item, node: node)
             }
+            if loose {
+                linkButton(item)
+            }
 
-            if !focus.paths.isEmpty {
-                paths(focus.paths, scene: scene)
-            }
-            if !neighbours.isEmpty {
-                Button {
-                    withAnimation(.snappy) { showLinks.toggle() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text("Linked to \(neighbours.count) words").font(.caption.weight(.semibold))
-                        Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(showLinks ? 180 : 0))
-                        Spacer()
-                    }
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle())
+            if cardExpanded {
+                if !focus.paths.isEmpty {
+                    paths(focus.paths, scene: scene)
                 }
-                .buttonStyle(.plain)
-            }
-            if showLinks {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if !neighbours.isEmpty {
+                if !neighbours.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { showLinks.toggle() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Linked to \(neighbours.count) words").font(.caption.weight(.semibold))
+                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+                                .rotationEffect(.degrees(showLinks ? 180 : 0))
+                            Spacer()
+                        }
+                        .foregroundStyle(.secondary)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                if showLinks {
+                    ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(neighbours, id: \.self) { link in
                                 let other = link.other(node)
@@ -254,15 +378,91 @@ struct NetworkView: View {
                             }
                         }
                     }
+                    .frame(maxHeight: 200)
+                    .scrollBounceBehavior(.basedOnSize)
                 }
             }
-            .frame(maxHeight: 220)
-            .scrollBounceBehavior(.basedOnSize)
-            }
         }
-        .padding(16)
+        .padding(14)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
         .padding(10)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func linkButton(_ item: LearningItem) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Not linked yet: it floats on its own, waiting to join the network.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button {
+                Task { await link(item) }
+            } label: {
+                HStack {
+                    if linking.contains(item.key) { ProgressView().controlSize(.small) }
+                    Text(linking.contains(item.key) ? "Linking…" : "Link it into my network")
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 40)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(linking.contains(item.key))
+            if let linkError {
+                Text(linkError).font(.caption).foregroundStyle(MapState.notKnown.color)
+            }
+        }
+    }
+
+    /// A word from search that isn't in the network: looked up, then added to my lessons and linked.
+    private func pendingCard(_ word: PendingWord, network: WordNetwork) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top) {
+                if let result = word.result {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(result.lemma).font(.title3.bold())
+                            Text(result.english).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Text("\(ItemKind(rawValue: result.kind)?.label ?? result.kind) · \(result.cefr) · not in my words yet")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if let error = word.error {
+                    Text(error).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Looking up “\(word.token)”…").foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { pending = nil }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 34, height: 34)
+                        .background(Color(.tertiarySystemFill), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
+            }
+            if let result = word.result {
+                Button {
+                    Task { await add(result) }
+                } label: {
+                    HStack {
+                        if word.adding { ProgressView().controlSize(.small) }
+                        Text(word.adding ? "Adding and linking…" : "Add to my lessons and link it")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(word.adding)
+            }
+        }
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22))
+        .padding(10)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     /// The routes to this word from words I know: one line each, every word tappable.
@@ -272,23 +472,23 @@ struct NetworkView: View {
                 .padding(.bottom, -2)
             ForEach(paths.prefix(2), id: \.self) { path in
                 ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
-                    ForEach(Array(path.enumerated()), id: \.offset) { i, node in
-                        if i > 0 {
-                            Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                        }
-                        Button { select(node) } label: {
-                            HStack(spacing: 5) {
-                                Circle().fill(NetworkDrawing.color(scene.states[node])).frame(width: 7, height: 7)
-                                Text(scene.labels[node]).font(.subheadline.weight(i == path.count - 1 ? .bold : .regular))
+                    HStack(spacing: 4) {
+                        ForEach(Array(path.enumerated()), id: \.offset) { i, node in
+                            if i > 0 {
+                                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
                             }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color(.tertiarySystemFill), in: Capsule())
+                            Button { select(node) } label: {
+                                HStack(spacing: 5) {
+                                    Circle().fill(NetworkDrawing.color(scene.states[node])).frame(width: 7, height: 7)
+                                    Text(scene.labels[node]).font(.subheadline.weight(i == path.count - 1 ? .bold : .regular))
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color(.tertiarySystemFill), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
-                }
                 }
             }
         }
@@ -300,7 +500,7 @@ struct NetworkView: View {
             Circle().fill(NetworkDrawing.color(scene.states[other])).frame(width: 9, height: 9)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
-                    Text(item?.dutch ?? network.keys[other]).font(.subheadline.weight(.medium))
+                    Text(item?.dutch ?? scene.network.keys[other]).font(.subheadline.weight(.medium))
                     Text(link.kind.label).font(.caption2).foregroundStyle(.secondary)
                 }
                 Text(link.reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -336,7 +536,87 @@ struct NetworkView: View {
     // MARK: Actions
 
     private func select(_ node: Int) {
-        withAnimation(.snappy) { selected = node }
+        withAnimation(.snappy) {
+            pending = nil
+            selected = node
+            showLinks = false
+        }
+    }
+
+    private func select(key: String) {
+        if let node = network.index[key] { select(node) }
+    }
+
+    /// Looks a word up before adding it; a word I already have opens straight away.
+    private func lookUp(_ token: String) {
+        query = ""
+        searching = false
+        withAnimation(.snappy) {
+            selected = nil
+            pending = PendingWord(token: token)
+        }
+        Task {
+            do {
+                let result = try await WordLookup.shared.lookup(token: token, sentence: "")
+                let key = result.lemma.lowercased()
+                if items.contains(where: { $0.key == key }), network.index[key] != nil {
+                    select(key: key)
+                } else {
+                    withAnimation(.snappy) { pending?.result = result }
+                    #if DEBUG
+                    // Simulator only: `-networkAddDemo` presses "Add and link" by itself.
+                    if ProcessInfo.processInfo.arguments.contains("-networkAddDemo") {
+                        try? await Task.sleep(for: .seconds(2))
+                        await add(result)
+                    }
+                    #endif
+                }
+            } catch {
+                withAnimation(.snappy) {
+                    pending?.error = error is OpenAIError && KeychainStore.loadKey() == nil
+                        ? "Add your OpenAI key in Settings to look up new words."
+                        : "Couldn't look up “\(token)”. Check the connection and try again."
+                }
+            }
+        }
+    }
+
+    /// Adds the word to my lessons (as search on Home does), links it in, then focuses it.
+    private func add(_ result: WordLookup.Result) async {
+        pending?.adding = true
+        let key = result.lemma.lowercased()
+        let item: LearningItem
+        if let existing = items.first(where: { $0.key == key }) {
+            item = existing
+        } else {
+            item = LearningItem(
+                key: key, dutch: result.lemma, english: result.english,
+                kind: ItemKind(rawValue: result.kind) ?? .word,
+                cefr: result.cefr, frequencyRank: FrequencyTable.shared.rank(result.lemma),
+                checkOrder: LearningItem.userAddedCheckOrder, examples: [])
+            item.isUserAdded = true
+            item.theme = result.theme
+            context.insert(item)
+            item.markNotKnown()
+            try? context.save()
+        }
+        focusWhenReady = key
+        await link(item)
+        withAnimation(.snappy) { pending = nil }
+    }
+
+    private func link(_ item: LearningItem) async {
+        linkError = nil
+        linking.insert(item.key)
+        defer { linking.remove(item.key) }
+        do {
+            try await NetworkLinker.shared.link(item, in: context)
+            if let node = network.index[item.key] { pulse = (node, (pulse?.id ?? 0) + 1) }
+        } catch {
+            linkError = KeychainStore.loadKey() == nil
+                ? "Add your OpenAI key in Settings to link words."
+                : "Couldn't link “\(item.dutch)” right now. Try again in a moment."
+        }
     }
 
     private func rate(_ item: LearningItem, node: Int, _ answer: QuickAnswer) {
@@ -408,7 +688,7 @@ struct CameraState: VectorArithmetic {
     var yaw = 0.6
     var pitch = -0.25
     var zoom = 1.0
-    /// 0…1: raises the centre while a card covers the bottom of the screen.
+    /// Points covered at the bottom by the card or legend: the network centres in the space above.
     var lift = 0.0
     /// 0…1: how far the focus has pulled its words in and pushed the rest away.
     var focus = 0.0
@@ -466,8 +746,9 @@ struct Camera {
         let y2 = p.y * cp - z1 * sp
         let z2 = p.y * sp + z1 * cp
         let f = Self.distance / max(0.2, Self.distance - z2)
-        let s = min(size.width, size.height) * 0.40 * state.zoom
-        let centreY = size.height * (0.44 - 0.12 * state.lift)
+        let free = max(120, size.height - state.lift)
+        let s = min(size.width, free) * 0.40 * state.zoom
+        let centreY = free / 2 + 8
         return Projected(point: CGPoint(x: size.width / 2 + x1 * s * f, y: centreY - y2 * s * f), scale: f, z: z2)
     }
 }
@@ -481,7 +762,10 @@ struct NetworkCanvas: View {
     let scene: NetworkScene
     let focus: WordNetwork.Focus?
     let pulse: (node: Int, id: Int)?
-    let onSelect: (Int?) -> Void
+    /// Height of the card or legend over the bottom of the canvas.
+    let bottomInset: CGFloat
+    /// A tapped word, or nil for empty space.
+    let onTap: (Int?) -> Void
 
     @State private var cam = CameraState()
     @State private var shown: WordNetwork.Focus?
@@ -515,12 +799,15 @@ struct NetworkCanvas: View {
                             .onEnded { _ in zoomStart = nil })
                 )
                 .onTapGesture(coordinateSpace: .local) { point in
-                    onSelect(nearest(to: point, size: geo.size))
+                    onTap(nearest(to: point, size: geo.size))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(accessibilityText)
         }
         .onChange(of: focus) { old, new in move(from: old, to: new) }
+        .onChange(of: bottomInset, initial: true) { _, inset in
+            withAnimation(.snappy) { cam.lift = Double(inset) }
+        }
         .onChange(of: pulse?.id) { _, _ in
             cam.glow = 0
             withAnimation(.easeOut(duration: 1.4)) { cam.glow = 1 }
@@ -539,7 +826,6 @@ struct NetworkCanvas: View {
         guard let new else {
             withAnimation(.easeInOut(duration: 0.6)) {
                 cam.focus = 0
-                cam.lift = 0
                 cam.zoom = 1
                 (cam.px, cam.py, cam.pz) = (0, 0, 0)
             } completion: {
@@ -553,12 +839,14 @@ struct NetworkCanvas: View {
         shownLayout = constellation(for: new)
         cam.swap = old == nil ? 1 : 0
         let p = scene.network.positions[new.node]
+        // Zoom so the whole constellation fits the free space.
+        let reach = shownLayout.values.map { ($0 * $0).sum().squareRoot() }.max() ?? 0.64
+        let fit = min(1.2, 1.1 / max(reach, 0.64))
         Task { @MainActor in
             withAnimation(.easeInOut(duration: 0.75)) {
                 cam.focus = 1
                 cam.swap = 1
-                cam.lift = 1
-                cam.zoom = old == nil ? 1 : cam.zoom
+                cam.zoom = old == nil ? fit : cam.zoom
                 (cam.px, cam.py, cam.pz) = (Double(p.x), Double(p.y), Double(p.z))
             } completion: {
                 if shown == new { previous = nil; previousLayout = [:] }

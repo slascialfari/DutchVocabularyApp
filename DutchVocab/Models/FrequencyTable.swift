@@ -17,9 +17,12 @@ struct FrequencyTable: Sendable {
     }()
 
     private let ranks: [String: Int]
+    /// The list itself, most frequent first (for search).
+    let words: [String]
 
     /// `words` most frequent first.
     init(words: [String]) {
+        self.words = words
         var ranks: [String: Int] = [:]
         ranks.reserveCapacity(words.count)
         for (i, word) in words.enumerated() where ranks[word] == nil { ranks[word] = i + 1 }
@@ -38,6 +41,18 @@ struct FrequencyTable: Sendable {
         if words.count > 1, words[0] == "zich" { words.removeFirst() }
         guard !words.isEmpty else { return Self.notListed }
         return words.map { ranks[$0] ?? Self.notListed }.max() ?? Self.notListed
+    }
+
+    /// Words from the list starting with `prefix`, most common first.
+    func words(startingWith prefix: String, limit: Int) -> [(word: String, rank: Int)] {
+        let p = prefix.lowercased()
+        guard p.count >= 2 else { return [] }
+        var found: [(String, Int)] = []
+        for (i, word) in words.enumerated() where word.hasPrefix(p) {
+            found.append((word, i + 1))
+            if found.count == limit { break }
+        }
+        return found
     }
 
     /// Re-ranks every card once per `version` (progress and check order are untouched).

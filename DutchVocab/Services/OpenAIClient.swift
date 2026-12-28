@@ -136,6 +136,23 @@ enum OpenAIClient {
     }
 
     /// Cheap call that verifies the key works.
+    /// Meaning vector of a short text (same model and size as the shipped network vectors).
+    static func embedding(_ text: String, key: String) async throws -> [Float] {
+        let body: [String: Any] = ["model": "text-embedding-3-small", "dimensions": 512, "input": [text]]
+        var request = URLRequest(url: URL(string: "https://api.openai.com/v1/embeddings")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try check(response, data)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let first = (json["data"] as? [[String: Any]])?.first,
+              let vector = first["embedding"] as? [NSNumber] else { throw OpenAIError.badResponse }
+        return vector.map(\.floatValue)
+    }
+
     static func testKey(_ key: String) async throws {
         var request = URLRequest(url: URL(string: "https://api.openai.com/v1/models")!)
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
