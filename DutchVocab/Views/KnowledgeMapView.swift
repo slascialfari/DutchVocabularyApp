@@ -20,6 +20,14 @@ struct KnowledgeMapView: View {
     @State private var progress: Double = 1
     @State private var selected: MapRegion?
     @State private var onlyMine = ProcessInfo.processInfo.arguments.contains("-onlyMine")
+    /// Simulator only: `-network` opens the Network view.
+    @State private var mode: ProgressMode = ProcessInfo.processInfo.arguments.contains("-network") ? .network : .map
+
+    @Environment(\.colorScheme) private var scheme
+
+    enum ProgressMode: String, CaseIterable {
+        case map = "Map", network = "Network"
+    }
 
     /// The cards shown: all, or only the ones I added.
     private var shown: [LearningItem] { onlyMine ? items.filter(\.isUserAdded) : items }
@@ -28,6 +36,30 @@ struct KnowledgeMapView: View {
         let regions = KnowledgeMap.regions(shown, lens: lens)
         let layout = MapLayout(regions: regions, width: width)
         NavigationStack {
+            VStack(spacing: 0) {
+                Picker("View", selection: $mode) {
+                    ForEach(ProgressMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                if mode == .network {
+                    NetworkView(items: items)
+                } else {
+                    map(regions: regions, layout: layout)
+                }
+            }
+            .background(mode == .network ? NetworkCanvas.space : Color(.systemGroupedBackground))
+            .environment(\.colorScheme, mode == .network ? .dark : scheme)
+            .navigationTitle("Progress")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(mode == .network ? NetworkCanvas.space : Color(.systemGroupedBackground), for: .navigationBar)
+            .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+            .toolbarColorScheme(mode == .network ? .dark : nil, for: .navigationBar)
+        }
+    }
+
+    private func map(regions: [MapRegion], layout: MapLayout) -> some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     overview
@@ -59,8 +91,6 @@ struct KnowledgeMapView: View {
                 }
                 .padding(20)
             }
-            .background(Color(.systemGroupedBackground))
-            .navigationTitle("Progress")
             .onChange(of: onlyMine) { _, _ in fromLayout = nil }
             .onChange(of: lens) { old, _ in
                 // Start from where the dots are now, then glide to the new regions.
@@ -83,7 +113,6 @@ struct KnowledgeMapView: View {
                 RegionSheet(region: region, items: shown)
                     .presentationDetents([.medium, .large])
             }
-        }
     }
 
     /// Totals and the colour legend.
