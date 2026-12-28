@@ -43,7 +43,8 @@ struct NetworkView: View {
     private var network: WordNetwork {
         WordNetwork.shared.merged(
             extras: items.filter(\.isUserAdded).map { WordNetwork.Extra(key: $0.key) },
-            links: extraLinks.map {
+            // My own links first: when the AI also linked the same two words, mine is the one kept.
+            links: extraLinks.sorted { $0.mine && !$1.mine }.map {
                 WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(rawValue: $0.kind) ?? .close, reason: $0.reason,
                                       mine: $0.mine)
             })
@@ -641,16 +642,7 @@ struct NetworkView: View {
         if let existing = items.first(where: { $0.key == key }) {
             item = existing
         } else {
-            item = LearningItem(
-                key: key, dutch: result.lemma, english: result.english,
-                kind: ItemKind(rawValue: result.kind) ?? .word,
-                cefr: result.cefr, frequencyRank: FrequencyTable.shared.rank(result.lemma),
-                checkOrder: LearningItem.userAddedCheckOrder, examples: [])
-            item.isUserAdded = true
-            item.theme = result.theme
-            context.insert(item)
-            item.markNotKnown()
-            try? context.save()
+            item = LearningItem.addLookedUp(result, in: context)
         }
         focusWhenReady = key
         await link(item)

@@ -1,8 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// N2: tie a word to one I know, with my own reason. Three taps, no typing: pick a known word
-/// (closest in meaning first), pick what connects them, pick one of three reasons the AI drafts.
+/// N2: tie a word to one I know, with my own reason. Three taps: pick a word (suggested, or found
+/// by search: any of my words, a word from the frequency list, or anything looked up and added),
+/// pick what connects them, pick one of three reasons the AI drafts.
 struct LinkItSheet: View {
     let item: LearningItem
     /// Words it's already linked to (not suggested again).
@@ -21,6 +22,18 @@ struct LinkItSheet: View {
     @State private var reasons: [String]?
     @State private var drafting = false
     @State private var failed = false
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    /// A searched word that isn't in my words yet, while it's looked up and added.
+    @State private var lookup: Lookup?
+
+    struct Lookup: Equatable {
+        var token: String
+        var result: WordLookup.Result?
+        var error: String?
+    }
+
+    private var typed: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         NavigationStack {
@@ -61,6 +74,10 @@ struct LinkItSheet: View {
             var seen = Set<String>()
             suggestions = (close + similar).filter { seen.insert($0.key).inserted }
             #if DEBUG
+            // Simulator only: `-linkItSearch TEXT` types a search; `-linkItLookup TEXT` looks a word up.
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-linkItSearch"), i + 1 < args.count { query = args[i + 1] }
+            if let i = args.firstIndex(of: "-linkItLookup"), i + 1 < args.count { lookUp(args[i + 1]) }
             // Simulator only: `-linkItDemo` taps through: first word, same scene, first reason.
             if ProcessInfo.processInfo.arguments.contains("-linkItDemo"), let first = suggestions?.first {
                 try? await Task.sleep(for: .seconds(1.5))
@@ -80,7 +97,12 @@ struct LinkItSheet: View {
     private var partnerStep: some View {
         VStack(alignment: .leading, spacing: 8) {
             step(1, "Which word does it remind me of?")
-            if let suggestions {
+            searchField
+            if let lookup {
+                lookupCard(lookup)
+            } else if !typed.isEmpty {
+                searchResults
+            } else if let suggestions {
                 if suggestions.isEmpty {
                     Text("No known words yet. Mark some words ✓ first.").foregroundStyle(.secondary)
                 }
@@ -114,6 +136,140 @@ struct LinkItSheet: View {
                 }
             }
         }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Find or add a word or expression", text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+                .focused($searchFocused)
+                .onSubmit(submit)
+                .onChange(of: query) { if lookup != nil { withAnimation(.snappy) { lookup = nil } } }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                    lookup = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// My words that match (any state), then frequency-list words I don't have,
+    /// then "Look up" for whatever I typed (expressions too).
+    private var searchResults: some View {
+        let mine = Self.partnerMatches(typed, in: items, excluding: item.key)
+        let have = Set(items.map { WordNetwork.bare($0.dutch) })
+        let listed = FrequencyTable.shared.words(startingWith: WordNetwork.bare(typed), limit: 30)
+            .filter { !have.contains($0.word) }
+            .prefix(4)
+        let exact = mine.contains { Self.isExact(typed, $0) }
+        return VStack(spacing: 0) {
+            ForEach(mine) { other in
+                let already = linked.contains(other.key)
+                row(disabled: already) { pickPartner(other) } label: {
+                    Circle().fill(other.mapState().color).frame(width: 9, height: 9)
+                    Text(other.dutch).font(.body.weight(.medium))
+                    Text(other.english).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if already { Text("linked").font(.caption).foregroundStyle(.tertiary) }
+                }
+            }
+            if !listed.isEmpty {
+                Text("Not in my words yet").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 2)
+                ForEach(Array(listed), id: \.word) { entry in
+                    row { lookUp(entry.word) } label: {
+                        Image(systemName: "plus.circle").foregroundStyle(.secondary).frame(width: 9)
+                        Text(entry.word).font(.body.weight(.medium))
+                        Text("#\(entry.rank.formatted()) in the word list").font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            if typed.count >= 2, !exact {
+                row { lookUp(typed) } label: {
+                    Image(systemName: "sparkle.magnifyingglass").foregroundStyle(.secondary).frame(width: 9)
+                    Text("Look up “\(typed)” and add it").font(.body.weight(.medium))
+                    Spacer(minLength: 0)
+                }
+            } else if mine.isEmpty, listed.isEmpty {
+                Text("Type a bit more to look it up.").font(.subheadline).foregroundStyle(.secondary).padding(14)
+            }
+        }
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private func row<Label: View>(disabled: Bool = false, action: @escaping () -> Void,
+                                  @ViewBuilder label: () -> Label) -> some View {
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 10) { label() }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(disabled)
+            .opacity(disabled ? 0.5 : 1)
+            Divider().padding(.leading, 33)
+        }
+    }
+
+    /// A searched word that isn't mine yet: looked up, then added to my lessons and picked.
+    private func lookupCard(_ lookup: Lookup) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top) {
+                if let result = lookup.result {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(result.lemma).font(.title3.bold())
+                            Text(result.english).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        Text("\(ItemKind(rawValue: result.kind)?.label ?? result.kind) · \(result.cefr) · not in my words yet")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if let error = lookup.error {
+                    Text(error).font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Looking up “\(lookup.token)”…").foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                Button {
+                    withAnimation(.snappy) { self.lookup = nil }
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(width: 32, height: 32)
+                        .background(Color(.tertiarySystemFill), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
+            }
+            if let result = lookup.result {
+                Button { addAndPick(result) } label: {
+                    Text("Add to my lessons and link to it")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(14)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 
     private var kindStep: some View {
@@ -209,7 +365,82 @@ struct LinkItSheet: View {
     // MARK: Actions
 
     private func pickPartner(_ other: LearningItem) {
-        withAnimation(.snappy) { partner = other }
+        searchFocused = false
+        withAnimation(.snappy) {
+            partner = other
+            query = ""
+            lookup = nil
+        }
+    }
+
+    /// Return on the keyboard: the word I typed if it's mine, otherwise look it up.
+    private func submit() {
+        guard typed.count >= 2 else { return }
+        if let match = items.first(where: { $0.key != item.key && Self.isExact(typed, $0) }), !linked.contains(match.key) {
+            pickPartner(match)
+        } else {
+            lookUp(typed)
+        }
+    }
+
+    /// Looks a word or expression up; one already in my words is picked straight away.
+    private func lookUp(_ token: String) {
+        searchFocused = false
+        withAnimation(.snappy) { lookup = Lookup(token: token) }
+        Task {
+            do {
+                let result = try await WordLookup.shared.lookup(token: token, sentence: "")
+                guard lookup?.token == token else { return }
+                let key = result.lemma.lowercased()
+                if key == item.key {
+                    withAnimation(.snappy) { lookup?.error = "That's \(item.dutch) itself. Pick another word." }
+                } else if let existing = items.first(where: { $0.key == key }) {
+                    pickPartner(existing)
+                } else {
+                    withAnimation(.snappy) { lookup?.result = result }
+                    #if DEBUG
+                    // Simulator only: `-linkItAddDemo` presses "Add to my lessons and link to it" by itself.
+                    if ProcessInfo.processInfo.arguments.contains("-linkItAddDemo") {
+                        try? await Task.sleep(for: .seconds(2))
+                        addAndPick(result)
+                    }
+                    #endif
+                }
+            } catch {
+                withAnimation(.snappy) {
+                    lookup?.error = KeychainStore.loadKey() == nil
+                        ? "Add your OpenAI key in Settings to look up new words."
+                        : "Couldn't look up “\(token)”. Check the connection and try again."
+                }
+            }
+        }
+    }
+
+    /// Adds the looked-up word to my lessons, links it into the network in the background, and picks it.
+    private func addAndPick(_ result: WordLookup.Result) {
+        let new = LearningItem.addLookedUp(result, in: context)
+        Task { try? await NetworkLinker.shared.link(new, in: context) }
+        pickPartner(new)
+    }
+
+    /// My words matching a search, best first; known words first among equals.
+    nonisolated static func partnerMatches(_ query: String, in items: [LearningItem], excluding key: String,
+                                           limit: Int = 8) -> [LearningItem] {
+        items.compactMap { other -> (Int, LearningItem)? in
+            guard other.key != key,
+                  let score = WordNetwork.matchScore(query, label: other.dutch, gloss: other.english) else { return nil }
+            // Same kind of match (Dutch prefix, Dutch inside, English…): known words first, then shorter.
+            return ((score / 1000) * 10_000 + (other.mapState().isGreen ? 0 : 5000) + score % 1000, other)
+        }
+        .sorted { $0.0 < $1.0 }
+        .prefix(limit)
+        .map(\.1)
+    }
+
+    /// The typed text is this word: its Dutch with or without de/het, or its key.
+    nonisolated static func isExact(_ typed: String, _ other: LearningItem) -> Bool {
+        let t = typed.trimmingCharacters(in: .whitespaces).lowercased()
+        return other.dutch.lowercased() == t || WordNetwork.bare(other.dutch) == WordNetwork.bare(t) || other.key == t
     }
 
     private func pickKind(_ kind: LinkKind) {

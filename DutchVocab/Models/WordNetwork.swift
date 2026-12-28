@@ -269,15 +269,23 @@ struct WordNetwork: Sendable {
         guard !q.isEmpty else { return [] }
         var scored: [(Int, Int)] = []
         for i in keys.indices {
-            let dutch = labels[i].lowercased(), word = Self.bare(labels[i]), english = glosses[i].lowercased()
-            let score = if word.hasPrefix(q) || dutch.hasPrefix(q) { 0 }
-                else if dutch.contains(q) { 1 }
-                else if english.hasPrefix(q) { 2 }
-                else if english.contains(q) { 3 }
-                else { -1 }
-            if score >= 0 { scored.append((score * 1000 + min(labels[i].count, 999), i)) }
+            if let score = Self.matchScore(q, label: labels[i], gloss: glosses[i]) { scored.append((score, i)) }
         }
         return scored.sorted { $0.0 < $1.0 }.prefix(limit).map(\.1)
+    }
+
+    /// How well a word matches a search (lower is better), or nil: Dutch prefix, then Dutch anywhere,
+    /// then English prefix, then English anywhere; shorter words first within each.
+    static func matchScore(_ query: String, label: String, gloss: String) -> Int? {
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return nil }
+        let dutch = label.lowercased(), english = gloss.lowercased()
+        let score = if bare(label).hasPrefix(q) || dutch.hasPrefix(q) { 0 }
+            else if dutch.contains(q) { 1 }
+            else if english.hasPrefix(q) { 2 }
+            else if english.contains(q) { 3 }
+            else { -1 }
+        return score < 0 ? nil : score * 1000 + min(label.count, 999)
     }
 
     /// Which words to draw: every word I've seen, plus the grey ones linked to one of them

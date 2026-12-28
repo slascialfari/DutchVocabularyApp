@@ -151,3 +151,22 @@ final class LearningItem {
         }
     }
 }
+
+extension LearningItem {
+    /// A word I looked up and chose to add: into my lessons straight away, as not known yet.
+    @MainActor
+    @discardableResult
+    static func addLookedUp(_ result: WordLookup.Result, in context: ModelContext) -> LearningItem {
+        let item = LearningItem(
+            key: result.lemma.lowercased(), dutch: result.lemma, english: result.english,
+            kind: ItemKind(rawValue: result.kind) ?? .word,
+            cefr: result.cefr, frequencyRank: FrequencyTable.shared.rank(result.lemma),
+            checkOrder: userAddedCheckOrder, examples: [])
+        item.isUserAdded = true
+        item.theme = result.theme
+        context.insert(item)
+        item.markNotKnown()
+        try? context.save()
+        return item
+    }
+}
