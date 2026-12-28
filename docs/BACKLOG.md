@@ -116,6 +116,16 @@ Tap-only exercises that make tricky words stick, chosen by word type. No typing.
 - Manual setting: new word difficulty Easier / Auto / Harder, plus new items per day.
 - **Done when:** after a run of "No" answers, the next session introduces noticeably easier items, and the setting overrides it.
 
+### N1–N7 — Living word network (planned 28 Dec; priority vs M2 and S5 to decide)
+Concept: https://claude.ai/artifact/Mra6ejcCZju6922VYnea92. Words are linked the way a brain links them (sound, spelling, meaning, scene, use, contrast, my own moments); links are scheduled like cards and turn solid with use or fade without it. A 3D view in Progress beside the map.
+- **N1 Links with strength:** each added word gets 3–6 AI links to words I have, with a reason; words already seen are linked once in batches. Link states new / growing / solid / fading from the card scheduler. Shown as a list in the word sheet.
+- **N2 My own links:** "Link it" on word cards and after No / Kinda: pick a known word (suggested), pick what connects them, tap one of three AI-drafted reasons or record a voice note. No typing. Own links start growing and come first in hints.
+- **N3 Network in Progress:** 3D view (opens in 3D), saved positions. Every seen word is in it: green at the well-linked core, yellow fading, red floating loose until linked; unseen words join only when introduced.
+- **N4 Picture anchors:** one AI picture per learning word: colour, symbolic and dreamlike (like Dixit cards), interpretable with a clear direction; one style prompt that describes the look without naming an artist.
+- **N5 Lessons follow clusters:** the weakest cluster leads the day's lessons; words on fading links come up sooner; new words join where they attach; sentences and stories use the cluster together. Recalling linked words strengthens links; wrong taps make mix-up links.
+- **N6 Strengthen missions:** tap-only link questions (why together, which belongs in the scene, tell apart) for fading, new and mix-up links; in Progress and up to two per lesson.
+- **N7 Recall hints:** Hint lights the strongest path from a known word to the target instead of the meaning. Replaces the on-demand Word web.
+
 ## Later
 - Real-text check (was S4, parked 26 Dec: graded reading now covers the learning path). Paste a real text (news article, letter) → % familiar + add its unknown words; optionally pin 2–3 as benchmarks on Home. Kept as the proof that generated-text progress carries over to real Dutch.
 - Grow the word list: extend the seed in steps of ~1,000 base words (toward ~3,000) and merge new words into an existing install without touching progress. Do it before the unchecked words run low.
