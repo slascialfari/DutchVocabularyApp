@@ -13,6 +13,20 @@ final class SentenceService {
 
     static let chunkSize = 10
 
+    /// Raised when the sentence prompt changes, so sentences written in advance with the old
+    /// one are dropped and written again. 3: sentences must make sense with no context, no set topic.
+    static let promptVersion = 3
+    static let promptVersionKey = "sentencePromptVersion"
+
+    /// Drops sentences written in advance with an older prompt (once per prompt version).
+    static func discardOutdated(in context: ModelContext, defaults: UserDefaults = .standard) {
+        guard defaults.integer(forKey: promptVersionKey) < promptVersion else { return }
+        let items = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
+        for item in items where item.nextExample != nil { item.nextExample = nil }
+        try? context.save()
+        defaults.set(promptVersion, forKey: promptVersionKey)
+    }
+
     /// Items waiting for a sentence; picked up by the running generation loop.
     private var pending: [LearningItem] = []
 
@@ -36,11 +50,8 @@ final class SentenceService {
     }
 
     private func generate(_ todo: [LearningItem], key: String, context: ModelContext) async {
-        let requests = zip(todo, SentenceTopics.next(todo.count)).map { item, topic in
-            var request = item.sentenceRequest
-            request.topic = topic
-            return request
-        }
+        // No set topic per item: forcing one made sentences odd. The prompt asks for variety instead.
+        let requests = todo.map(\.sentenceRequest)
         let chunks = stride(from: 0, to: requests.count, by: Self.chunkSize).map {
             Array(requests[$0..<min($0 + Self.chunkSize, requests.count)])
         }

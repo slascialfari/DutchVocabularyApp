@@ -109,6 +109,7 @@ struct RootView: View {
                 ReviewScheduler.scheduleUntestedKnown(in: context)
                 StoryService.removeTextsWithoutLevel(in: context)
                 // Write fresh sentences for today's reviews in the background.
+                SentenceService.discardOutdated(in: context)
                 let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
                 await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
                 // Keep one unread story ready in Read.

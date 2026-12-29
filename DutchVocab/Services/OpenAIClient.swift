@@ -6,8 +6,6 @@ struct SentenceRequest: Codable, Sendable {
     let item: String
     let meaning: String
     let previous: [String]
-    /// Everyday theme for the sentence, rotated by `SentenceTopics`.
-    var topic: String = "any everyday situation"
 }
 
 /// A fresh sentence returned by the model.
@@ -46,19 +44,30 @@ enum OpenAIClient {
 
     static let sentencePrompt = """
     You write fresh example sentences for one Dutch learner: English speaker, about A2, \
-    lives in the Netherlands with a Dutch partner.
+    lives in the Netherlands. The learner sees ONLY the sentence on a flashcard: no story, \
+    no earlier sentence, no picture.
 
-    For each input item write ONE new sentence:
-    - natural spoken Netherlands Dutch (not Flemish), 6-12 words;
+    For each input item:
+    scene: first picture one concrete, ordinary moment in which a Dutch person would really
+      use this item, in its most typical use: who says it, to whom, where and why (one short
+      English line). Across the batch, use many different everyday situations (shops, work,
+      weather, transport, home, friends, health, admin, food…), but never bend an item into a
+      situation where people wouldn't really use it.
+    dutch: ONE sentence from that scene:
+    - natural spoken Netherlands Dutch (not Flemish), 6-14 words;
     - the other words simple (A1-A2) so the item is the only possible difficulty;
-    - use the item in the given meaning; inflect or split it as Dutch requires;
-    - set it in the given "topic" (each item gets a different one, so lessons cover many
-      subjects); if the topic truly can't fit the item, use another everyday situation;
+    - the item in the given meaning; inflect or split it as Dutch requires;
+    - it must be fully understandable on its own: the sentence itself says what the situation
+      is, so the meaning of the item can be guessed from it. No "het", "dat", "die", "hij",
+      "zij" or "ook" pointing at something the sentence doesn't name; no reply to an unseen
+      question. Two short clauses are fine when they set the scene ("De trein is weg, maar
+      we nemen de volgende.");
+    - every part must fit together logically: a reader should never wonder why those things
+      are in one sentence;
     - a different situation and sentence structure from every sentence in "previous";
-    - context should make the meaning guessable;
-    - it must make complete sense on its own: something a real person would actually say or
-      write in that situation, with no English words. Reread it as a native speaker and fix
-      anything odd before answering.
+    - no English words.
+    Before answering, read each sentence as a native speaker who sees nothing else. If it
+    sounds odd, forced or needs more context, write a better one.
     english: a natural English translation.
     target: the exact characters of the item as they appear in your sentence \
     (for a split separable verb, the conjugated verb part only).
@@ -71,9 +80,9 @@ enum OpenAIClient {
             "type": "array",
             "items": [
                 "type": "object", "additionalProperties": false,
-                "required": ["key", "dutch", "english", "target"],
+                "required": ["key", "scene", "dutch", "english", "target"],
                 "properties": [
-                    "key": ["type": "string"], "dutch": ["type": "string"],
+                    "key": ["type": "string"], "scene": ["type": "string"], "dutch": ["type": "string"],
                     "english": ["type": "string"], "target": ["type": "string"],
                 ],
             ],
