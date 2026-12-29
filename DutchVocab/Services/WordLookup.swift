@@ -32,12 +32,6 @@ final class WordLookup {
             else { return nil }
             return expression
         }
-
-        /// Worth a separate "in this sentence" line: there is an expression, or the word has
-        /// several meanings and the sentence picks one.
-        var showsMeaningHere: Bool {
-            shownExpression != nil || meanings.filter { !$0.isEmpty }.count > 1
-        }
     }
 
     private var cache: [String: Result] = [:]
@@ -49,9 +43,7 @@ final class WordLookup {
     the full verb ("opbellen") and kind separableVerb.
     meanings: the lemma's 1-3 most common meanings in general, most common first, each 1-3 \
     English words ("sense", "sentence", "desire"). Only clearly different meanings.
-    english: what the word means in THIS sentence (2-6 English words). If it is part of an \
-    idiom (see expression) and has no meaning of its own there, give its literal meaning followed \
-    by "(literally)", e.g. "holes (literally)" for "gaten" in "in de gaten houden".
+    english: what the word means in THIS sentence (2-6 English words).
     expression: if in this sentence the word is part of a fixed expression, collocation or idiom \
     ("zin hebben in" in "Ik heb er zin in", "op tijd" in "We zijn op tijd", "in de gaten houden"), \
     give that expression in its dictionary form, verbs in the infinitive. Otherwise "". Not the \

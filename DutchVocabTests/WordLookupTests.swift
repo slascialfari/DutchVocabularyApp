@@ -13,18 +13,14 @@ struct WordLookupTests {
     }
 
     @Test func showsTheExpressionOnlyWhenItIsMoreThanTheWord() {
-        func result(_ lemma: String, _ expression: String, meanings: [String] = []) -> WordLookup.Result {
-            WordLookup.Result(lemma: lemma, english: "", meanings: meanings, expression: expression,
+        func result(_ lemma: String, _ expression: String) -> WordLookup.Result {
+            WordLookup.Result(lemma: lemma, english: "", meanings: [], expression: expression,
                               expressionEnglish: "", kind: "word", cefr: "A2", theme: Themes.all[0])
         }
         #expect(result("de zin", "zin hebben in").shownExpression == "zin hebben in")
         #expect(result("de zin", "").shownExpression == nil)
         #expect(result("de zin", "zin").shownExpression == nil)
         #expect(result("opbellen", " opbellen ").shownExpression == nil)
-        // The "in this sentence" line only when it adds something.
-        #expect(result("de zin", "zin hebben in").showsMeaningHere)
-        #expect(result("de zin", "", meanings: ["sense", "sentence"]).showsMeaningHere)
-        #expect(!result("de trein", "", meanings: ["train"]).showsMeaningHere)
     }
 
     @Test func targetRangeCoversEveryWordOfAnExpression() throws {

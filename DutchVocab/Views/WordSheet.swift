@@ -49,7 +49,7 @@ struct WordSheet: View {
                 }
                 if let lemma, let english {
                     meanings(lemma: lemma, english: english)
-                    if inSentence, lookedUp?.showsMeaningHere ?? true { hereBox(english: english) }
+                    if inSentence, expression != nil { expressionBox }
                     statusAndAction
                     if expression != nil { expressionAction }
                 } else if let lookupError {
@@ -97,23 +97,20 @@ struct WordSheet: View {
         }
     }
 
-    /// What it means in this sentence, and the expression it is part of.
-    private func hereBox(english: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("IN THIS SENTENCE")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(Color.accentDeep)
-            if let expression, let lookedUp {
+    /// The expression the word is part of in this sentence, and what it means.
+    @ViewBuilder
+    private var expressionBox: some View {
+        if let expression, let lookedUp {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("IN THIS SENTENCE")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentDeep)
                 (Text(expression).bold() + Text(" = \(lookedUp.expressionEnglish)"))
-                    .font(.body)
             }
-            (Text(StoryContent.normalise(word.token)).bold() + Text(" here = \(english)"))
-                .font(expression == nil ? .body : .subheadline)
-                .foregroundStyle(expression == nil ? Color.primary : Color.secondary)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.accentTint, in: RoundedRectangle(cornerRadius: 12))
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.accentTint, in: RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder
@@ -187,7 +184,7 @@ struct WordSheet: View {
             Text("Not in your word list yet.").font(.subheadline).foregroundStyle(.secondary)
             actionButton(addTitle) {
                 let new = LearningItem(
-                    key: lemma.lowercased(), dutch: lemma, english: english,
+                    key: lemma.lowercased(), dutch: lemma, english: wordGloss ?? english,
                     kind: lookedUp.flatMap { ItemKind(rawValue: $0.kind) } ?? Self.guessKind(lemma),
                     cefr: lookedUp?.cefr ?? "–", frequencyRank: FrequencyTable.shared.rank(lemma),
                     checkOrder: LearningItem.userAddedCheckOrder,
@@ -210,6 +207,12 @@ struct WordSheet: View {
                 }
             }
         }
+    }
+
+    /// The meanings the sheet shows, as the gloss of a word I add ("hole, gap").
+    private var wordGloss: String? {
+        let general = lookedUp?.meanings.filter { !$0.isEmpty } ?? []
+        return general.isEmpty ? nil : general.prefix(3).joined(separator: ", ")
     }
 
     /// Names the word when an expression is offered too, so the two buttons can't be confused.
