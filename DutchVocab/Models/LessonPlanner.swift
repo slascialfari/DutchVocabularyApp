@@ -1,52 +1,82 @@
 import Foundation
 import SwiftData
 
-/// Today's work, rebuilt from the data whenever it's needed (app launch, lesson start, Home).
+/// How much to practise each day and in what mix (Settings). The day's cards follow from it.
+struct DailyMix: Equatable {
+    static let secondsPerCard = 20
+
+    /// Cards in a day's session.
+    var cards: Int
+    /// Share of the day for new words and for spot checks (percent); reviews get the rest.
+    var newPercent: Int
+    var spotPercent: Int
+    /// When more reviews are due than their share, new words pause and reviews take their room.
+    var pauseNewWhenBehind = true
+
+    init(cards: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true) {
+        self.cards = max(0, cards)
+        self.newPercent = newPercent
+        self.spotPercent = spotPercent
+        self.pauseNewWhenBehind = pauseNewWhenBehind
+    }
+
+    init(minutes: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true) {
+        self.init(cards: minutes * 60 / Self.secondsPerCard, newPercent: newPercent,
+                  spotPercent: spotPercent, pauseNewWhenBehind: pauseNewWhenBehind)
+    }
+
+    /// The day's cards split by the mix: (reviews, new, spot checks).
+    var shares: (reviews: Int, new: Int, spot: Int) {
+        let new = Int((Double(cards) * Double(newPercent) / 100).rounded())
+        let spot = min(cards - new, Int((Double(cards) * Double(spotPercent) / 100).rounded()))
+        return (cards - new - spot, new, spot)
+    }
+}
+
+/// Today's work, rebuilt from the data whenever it's needed (app launch, the session, Home).
+/// One session a day: close it any time; reopened, it picks up with what's left.
 ///
-/// - Reviews: cards already practised before today whose scheduled day is today or earlier.
-/// - New: cards marked "Not sure" / "Don't know" in Check but never practised,
-///   up to a daily limit so a big Check session can't flood the day.
-/// - Spot checks: known and mastered words that are due, up to a daily limit, words never
-///   tested first (S6). Nothing leaves the rotation, so "known" has to stay true.
-/// - Cards practised today don't come back today (a missed card repeats inside its lesson).
-/// - A daily limit (cards per day) keeps the day doable: cards already done today count towards
-///   it; reviews come first (shortest gap first, the easiest to forget), then spot checks, then
-///   new words in the room that's left. So on a heavy review day new words pause by themselves.
-///   Reviews over the limit wait for tomorrow (or a "Keep going" lesson).
+/// - The day holds `DailyMix.cards` cards (time per day), cards already done today included.
+/// - New words: at most their share, oldest marked first; paused when reviews are behind.
+/// - Spot checks: known and mastered words that are due, at most their share, never-tested first (S6).
+/// - Reviews: cards practised before today that are due, shortest gap first (the easiest to
+///   forget), their share plus any room the others leave. Reviews that don't fit wait for
+///   tomorrow, or a "Keep going" round once the day is done.
+/// - Cards practised today don't come back today (a missed card repeats inside the session).
 struct DailyPlan {
     let reviews: [LearningItem]
     let new: [LearningItem]
     var spotChecks: [LearningItem] = []
-    /// New cards waiting beyond today's limit (offered as an optional extra lesson).
+    /// New cards waiting beyond today's share (offered once the day is done).
     let extraNew: [LearningItem]
-    /// Reviews due that didn't fit today's card limit: tomorrow, or a "Keep going" lesson now.
+    /// Reviews due that didn't fit today: tomorrow, or a "Keep going" round now.
     var laterReviews: [LearningItem] = []
-
-    /// What a "Keep going" lesson offers once today's cards are done: waiting reviews first.
-    var extra: [LearningItem] { laterReviews + extraNew }
+    /// Cards already practised today.
+    var doneToday = 0
 
     var cardCount: Int { reviews.count + new.count + spotChecks.count }
     var isEmpty: Bool { cardCount == 0 }
+    /// Today's whole session: done plus still to do.
+    var total: Int { doneToday + cardCount }
 
-    /// Reviews and new cards spread evenly, so no lesson is only hard new words.
-    /// Spot checks spread through the day too (about 2 per 10-card lesson by default).
+    /// What a "Keep going" round offers once today's cards are done: waiting reviews first.
+    var extra: [LearningItem] { laterReviews + extraNew }
+
+    /// Reviews and new cards spread evenly, so no stretch is only hard new words;
+    /// spot checks spread through the session too.
     var cards: [LearningItem] { Self.interleave(Self.interleave(reviews, new), spotChecks) }
 
-    func lessons(size: Int) -> [[LearningItem]] {
-        Self.split(cards, size: size)
-    }
-
-    /// Splits into lessons; a last lesson under half the size is merged into the previous one.
+    /// Splits into rounds; a last round under half the size is merged into the previous one.
     static func split<T>(_ cards: [T], size: Int) -> [[T]] {
         guard size > 0, !cards.isEmpty else { return [] }
-        var lessons = stride(from: 0, to: cards.count, by: size).map {
+        var rounds = stride(from: 0, to: cards.count, by: size).map {
             Array(cards[$0..<min($0 + size, cards.count)])
         }
-        if lessons.count > 1, let last = lessons.last, last.count * 2 < size {
-            lessons.removeLast()
-            lessons[lessons.count - 1].append(contentsOf: last)
+        if rounds.count > 1, let last = rounds.last, last.count * 2 < size {
+            rounds.removeLast()
+            rounds[rounds.count - 1].append(contentsOf: last)
         }
-        return lessons
+        return rounds
     }
 
     static func interleave<T>(_ a: [T], _ b: [T]) -> [T] {
@@ -67,30 +97,28 @@ struct DailyPlan {
 }
 
 enum LessonPlanner {
-    /// `cardsPerDay` 0 means no daily limit.
-    static func plan(_ items: [LearningItem], now: Date = .now, newPerDay: Int, spotChecksPerDay: Int = 0,
-                     cardsPerDay: Int = 0, calendar: Calendar = .current) -> DailyPlan {
+    static func plan(_ items: [LearningItem], now: Date = .now, mix: DailyMix,
+                     calendar: Calendar = .current) -> DailyPlan {
         let startOfToday = calendar.startOfDay(for: now)
         let endOfToday = calendar.date(byAdding: .day, value: 1, to: startOfToday)!
 
         let learning = items.filter { $0.status == .learning }
 
+        // Due reviews, the most fragile (shortest gap) first, then the most overdue.
         let reviews = learning
             .filter { $0.hasBeenReviewed }
             .filter { ($0.lastReviewedAt ?? .distantPast) < startOfToday }
             .filter { ($0.dueDate ?? .distantPast) < endOfToday }
-            .sorted { ($0.dueDate ?? .distantPast, $0.checkOrder) < ($1.dueDate ?? .distantPast, $1.checkOrder) }
+            .sorted {
+                ($0.intervalDays, $0.dueDate ?? .distantPast, $0.checkOrder)
+                    < ($1.intervalDays, $1.dueDate ?? .distantPast, $1.checkOrder)
+            }
 
-        let introducedToday = learning.filter { ($0.firstReviewedAt ?? .distantPast) >= startOfToday }.count
-        let budget = max(0, newPerDay - introducedToday)
         let waitingNew = learning
             .filter { !$0.hasBeenReviewed }
             .sorted { $0.checkOrder < $1.checkOrder }
 
-        let solid = items.filter(\.isSpotCheck)
-        // Counted by spot-check date, so a word that failed its check (now learning) still counts.
-        let spotDoneToday = items.filter { ($0.spotCheckedAt ?? .distantPast) >= startOfToday }.count
-        let spotChecks = solid
+        let spotPool = items.filter(\.isSpotCheck)
             .filter { ($0.lastReviewedAt ?? .distantPast) < startOfToday }
             .filter { ($0.dueDate ?? .distantFuture) < endOfToday }
             .sorted {
@@ -98,29 +126,41 @@ enum LessonPlanner {
                 ($0.firstReviewedAt == nil ? 0 : 1, $0.dueDate ?? .distantPast, $0.checkOrder)
                     < ($1.firstReviewedAt == nil ? 0 : 1, $1.dueDate ?? .distantPast, $1.checkOrder)
             }
-            .prefix(max(0, spotChecksPerDay - spotDoneToday))
 
-        // Today's limit, less the cards already done today.
+        // What's already done today, by kind.
         let doneToday = items.filter { ($0.lastReviewedAt ?? .distantPast) >= startOfToday }.count
-        var room = cardsPerDay > 0 ? max(0, cardsPerDay - doneToday) : Int.max
-        let byRisk = cardsPerDay > 0
-            ? reviews.sorted {
-                ($0.intervalDays, $0.dueDate ?? .distantPast, $0.checkOrder)
-                    < ($1.intervalDays, $1.dueDate ?? .distantPast, $1.checkOrder)
-            }
-            : reviews
-        let todayReviews = Array(byRisk.prefix(room))
-        room -= todayReviews.count
-        let todaySpot = Array(spotChecks.prefix(room))
-        room -= todaySpot.count
-        let newCount = min(budget, room)
+        let doneNew = learning.filter { ($0.firstReviewedAt ?? .distantPast) >= startOfToday }.count
+        // Counted by spot-check date, so a word that failed its check (now learning) still counts.
+        let doneSpot = items.filter { ($0.spotCheckedAt ?? .distantPast) >= startOfToday }.count
+        let doneReviews = max(0, doneToday - doneNew - doneSpot)
+
+        let shares = mix.shares
+        var wantReviews = max(0, shares.reviews - doneReviews)
+        var wantNew = max(0, shares.new - doneNew)
+        let wantSpot = max(0, shares.spot - doneSpot)
+        let behind = mix.pauseNewWhenBehind && reviews.count > wantReviews
+        if behind {
+            wantReviews += wantNew
+            wantNew = 0
+        }
+
+        var room = max(0, mix.cards - doneToday)
+        var takeReviews = min(reviews.count, wantReviews, room)
+        room -= takeReviews
+        let takeSpot = min(spotPool.count, wantSpot, room)
+        room -= takeSpot
+        let takeNew = min(waitingNew.count, wantNew, room)
+        room -= takeNew
+        // Room the others don't use (too few new words or spot checks) goes to reviews.
+        takeReviews += min(reviews.count - takeReviews, room)
 
         return DailyPlan(
-            reviews: todayReviews,
-            new: Array(waitingNew.prefix(newCount)),
-            spotChecks: todaySpot,
-            extraNew: Array(waitingNew.dropFirst(newCount)),
-            laterReviews: Array(byRisk.dropFirst(todayReviews.count))
+            reviews: Array(reviews.prefix(takeReviews)),
+            new: Array(waitingNew.prefix(takeNew)),
+            spotChecks: Array(spotPool.prefix(takeSpot)),
+            extraNew: Array(waitingNew.dropFirst(takeNew)),
+            laterReviews: Array(reviews.dropFirst(takeReviews)),
+            doneToday: doneToday
         )
     }
 
@@ -147,7 +187,6 @@ enum LessonPlanner {
     @MainActor
     static func today(in context: ModelContext, now: Date = .now) -> DailyPlan {
         let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
-        return plan(all, now: now, newPerDay: LessonSettings.newPerDay, spotChecksPerDay: LessonSettings.spotChecksPerDay,
-                    cardsPerDay: LessonSettings.cardsPerDay)
+        return plan(all, now: now, mix: LessonSettings.mix)
     }
 }

@@ -6,33 +6,59 @@ struct SettingsView: View {
     @State private var savedKey = KeychainStore.loadKey()
     @State private var status: String?
     @State private var testing = false
-    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
-    @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
-    @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
-    @AppStorage(LessonSettings.cardsPerDayKey) private var cardsPerDay = LessonSettings.defaultCardsPerDay
+    @AppStorage(LessonSettings.minutesKey) private var minutes = LessonSettings.defaultMinutes
+    @AppStorage(LessonSettings.newPercentKey) private var newPercent = LessonSettings.defaultNewPercent
+    @AppStorage(LessonSettings.spotPercentKey) private var spotPercent = LessonSettings.defaultSpotPercent
+    @AppStorage(LessonSettings.pauseNewKey) private var pauseNew = true
     @AppStorage(DrillSettings.aboutMeKey) private var aboutMe = ""
+
+    /// The day split by the mix, as a bar and in words.
+    private var mixPreview: some View {
+        let mix = DailyMix(minutes: minutes, newPercent: newPercent, spotPercent: spotPercent)
+        let shares = mix.shares
+        let parts: [(String, Int, Color)] = [
+            ("reviews", shares.reviews, MapState.likely.color),
+            ("new", shares.new, MapState.notKnown.color),
+            ("spot checks", shares.spot, MapState.solid.color),
+        ]
+        return VStack(alignment: .leading, spacing: 8) {
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(parts.filter { $0.1 > 0 }, id: \.0) { part in
+                        RoundedRectangle(cornerRadius: 3).fill(part.2)
+                            .frame(width: max(4, (geo.size.width - 4) * CGFloat(part.1) / CGFloat(max(1, mix.cards))))
+                    }
+                }
+            }
+            .frame(height: 10)
+            Text("\(mix.cards) cards a day: about \(shares.reviews) reviews, \(shares.new) new, \(shares.spot) spot \(shares.spot == 1 ? "check" : "checks")")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
 
     var body: some View {
         Form {
             Section {
-                Picker("Cards per day", selection: $cardsPerDay) {
-                    ForEach(LessonSettings.cardsPerDayOptions, id: \.self) {
-                        Text($0 == 0 ? "No limit" : "\($0) (about \(max(1, $0 / 3)) min)").tag($0)
+                Picker("Time per day", selection: $minutes) {
+                    ForEach(LessonSettings.minutesOptions, id: \.self) {
+                        Text("\($0) min · \($0 * 60 / DailyMix.secondsPerCard) cards").tag($0)
                     }
                 }
-                Picker("Cards per lesson", selection: $lessonSize) {
-                    ForEach(LessonSettings.options, id: \.self) { Text("\($0)").tag($0) }
+                Picker("New words", selection: $newPercent) {
+                    ForEach(LessonSettings.newPercentOptions, id: \.self) { Text("\($0)%").tag($0) }
                 }
-                Picker("New cards per day", selection: $newPerDay) {
-                    ForEach(LessonSettings.newPerDayOptions, id: \.self) { Text("\($0)").tag($0) }
+                Picker("Spot checks", selection: $spotPercent) {
+                    ForEach(LessonSettings.spotPercentOptions, id: \.self) { Text($0 == 0 ? "Off" : "\($0)%").tag($0) }
                 }
-                Picker("Spot checks per day", selection: $spotChecksPerDay) {
-                    ForEach(LessonSettings.spotChecksOptions, id: \.self) { Text($0 == 0 ? "Off" : "\($0)").tag($0) }
-                }
+                mixPreview
+                Toggle("Pause new words when reviews pile up", isOn: $pauseNew)
             } header: {
-                Text("Lessons")
+                Text("Daily practice")
             } footer: {
-                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards you marked in Progress\(cardsPerDay == 0 ? "" : ", up to \(cardsPerDay) cards in all. Reviews come first and new words fill the room that's left, so on a busy review day new words pause; reviews that don't fit wait for tomorrow"). About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
+                Text("One session a day: close it any time and it carries on where you left off. Reviews get what new words and spot checks don't use\(pauseNew ? "; when more reviews are due than their share, new words pause until you've caught up" : ""). Reviews that don't fit wait for tomorrow, most fragile first. A missed card comes back \(LessonSettings.requeueGap) cards later, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
             }
 
             Section {

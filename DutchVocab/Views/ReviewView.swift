@@ -1,10 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// S2: daily recognition reviews of items marked "Not sure" / "Don't know", in short lessons.
+/// S2: daily recognition reviews, as one session a day (time and mix from Settings). Close it
+/// any time: reopened, it carries on with what's left, since cards done today aren't planned again.
 struct ReviewView: View {
     @Environment(\.modelContext) private var context
-    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @State private var tally = (knew: 0, almost: 0, missed: 0)
     @State private var queue: [LessonCard] = []
     /// Practice exercises answered in this lesson.
@@ -22,6 +22,12 @@ struct ReviewView: View {
     @State private var revealed = ProcessInfo.processInfo.arguments.contains("-revealed")
     @State private var networkRequest: NetworkRequest?
     @State private var isExtra = false
+    /// The day's session: cards done before this sitting, the whole day, and the day it's for.
+    @State private var doneAtLoad = 0
+    @State private var dayTotal = 0
+    @State private var loadedDay: Date?
+    /// Cards in the queue when it was loaded (sets the exercise limit).
+    @State private var plannedCount = 0
     /// A practice lesson: words already seen, trickiest first; any "No" or "Kinda" gets an exercise.
     @State private var isPractice = false
     @State private var speaker = Speaker()
@@ -56,7 +62,7 @@ struct ReviewView: View {
                     } else if queue.isEmpty {
                         nothingPlanned
                     } else if index < queue.count {
-                        ProgressView(value: Double(index), total: Double(queue.count))
+                        ProgressView(value: Double(progress.done), total: Double(max(1, progress.total)))
                             .tint(.accent)
                         switch shown(index) {
                         case .drill(let drill):
@@ -77,7 +83,7 @@ struct ReviewView: View {
                 .padding(20)
             }
             .background(Color(.systemGroupedBackground))
-            .navigationTitle(isPractice ? "Practice lesson" : isExtra ? "Extra lesson" : "Lesson")
+            .navigationTitle(isPractice ? "Practice" : isExtra ? "Keep going" : "Today")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if loaded, !history.isEmpty {
@@ -91,8 +97,12 @@ struct ReviewView: View {
                 }
                 if loaded, index < queue.count {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Text("\(index + 1) of \(queue.count)")
+                        // The card I'm on, counted over the whole day (or the round).
+                        Text("\(min(progress.done + 1, progress.total)) of \(progress.total)")
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(isPractice || isExtra
+                                ? "Card \(min(progress.done + 1, progress.total)) of \(progress.total)"
+                                : "\(progress.done) of \(progress.total) cards done today")
                     }
                 }
             }
@@ -103,9 +113,11 @@ struct ReviewView: View {
             .sheet(item: $networkRequest) { request in
                 NetworkSheet(key: request.key)
             }
+            .onChange(of: index) { _, new in prepareAhead(from: new) }
             .onAppear {
-                // Reload when returning to the tab after a finished or empty session.
-                if !loaded || index >= queue.count {
+                // Reload when returning after a finished or empty session, or on a new day.
+                let newDay = loadedDay.map { !Calendar.current.isDateInToday($0) } ?? false
+                if !loaded || index >= queue.count || newDay {
                     #if DEBUG
                     // Simulator only: `-practice` opens a practice lesson; `-practiceDone` shows the
                     // "All done" card with its Practice lesson button.
@@ -280,9 +292,16 @@ struct ReviewView: View {
         }
     }
 
+    /// Cards done (each once, whatever its repeats) out of the session's total.
+    private var progress: (done: Int, total: Int) {
+        let answered = Set(history.filter { $0.drillCorrect == nil }.map(\.item.key)).count
+        if isPractice || isExtra { return (min(answered, plannedCount), plannedCount) }
+        return (min(doneAtLoad + answered, dayTotal), dayTotal)
+    }
+
     private var summary: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Lesson done").font(.title2.bold())
+            Text(isPractice ? "Practice done" : isExtra ? "Round done" : "Done for today").font(.title2.bold())
             HStack(spacing: 24) {
                 resultStat(tally.knew, "Got it")
                 resultStat(tally.almost, "Kinda")
@@ -299,12 +318,11 @@ struct ReviewView: View {
                     .foregroundStyle(.secondary)
             }
             let plan = LessonPlanner.today(in: context)
-            let lessonsLeft = plan.lessons(size: lessonSize).count
-            if lessonsLeft > 0 {
-                Text("\(lessonsLeft) more \(lessonsLeft == 1 ? "lesson" : "lessons") planned for today.")
+            if !plan.isEmpty {
+                Text("\(plan.cardCount) more \(plan.cardCount == 1 ? "card" : "cards") planned for today.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                primaryButton("Next lesson") { loadQueue() }
+                primaryButton("Continue today") { loadQueue() }
             } else {
                 doneText(plan)
             }
@@ -338,12 +356,12 @@ struct ReviewView: View {
     @ViewBuilder
     private func doneText(_ plan: DailyPlan) -> some View {
         if !plan.laterReviews.isEmpty {
-            Text("Today's cards are done. \(plan.laterReviews.count) more reviews didn't fit today's limit of \(LessonSettings.cardsPerDay) and come first tomorrow. Do some now if you have time.")
+            Text("Today's \(plan.total) cards are done. \(plan.laterReviews.count) more reviews didn't fit and come first tomorrow. Do \(min(LessonSettings.roundSize, plan.laterReviews.count)) more now if you have time.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             primaryButton("Keep going") { loadQueue(extra: true) }
         } else if !plan.extraNew.isEmpty {
-            Text("\(plan.extraNew.count) new words are waiting beyond today's limit of \(LessonSettings.newPerDay). They'll come in over the next days, or you can start them now.")
+            Text("\(plan.extraNew.count) new words are waiting beyond today's share. They'll come in over the next days, or you can start \(min(LessonSettings.roundSize, plan.extraNew.count)) now.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             primaryButton("Extra lesson") { loadQueue(extra: true) }
@@ -417,7 +435,8 @@ struct ReviewView: View {
         // A tricky word (missed or half-known) gets a practice exercise there instead.
         let follow = DrillSettings.followUp(
             after: answer, isTricky: item.isTricky || isPractice, alreadyFollowed: requeued.contains(item.key),
-            drillsInLesson: queue.filter { $0.drillAfter != nil }.count)
+            drillsInLesson: queue.filter { $0.drillAfter != nil }.count,
+            limit: DrillSettings.perLesson * max(1, (plannedCount + 9) / 10))
         if follow != .none {
             requeued.insert(item.key)
             let at = min(index + 1 + LessonSettings.requeueGap, queue.count)
@@ -489,21 +508,20 @@ struct ReviewView: View {
         }
     }
 
-    /// Starts the next lesson from today's plan (or an extra lesson of waiting new cards).
+    /// Loads today's session (what's left of it), or a "Keep going" or practice round of 10.
     private func loadQueue(extra: Bool = false, practice: Bool = false) {
         let plan = LessonPlanner.today(in: context)
-        let lessons = practice
-            ? [LessonPlanner.practice(in: context, size: lessonSize)].filter { !$0.isEmpty }
-            : extra ? DailyPlan.split(plan.extra, size: lessonSize) : plan.lessons(size: lessonSize)
-        queue = (lessons.first ?? []).map { LessonCard(item: $0) }
+        let cards = practice
+            ? LessonPlanner.practice(in: context, size: LessonSettings.roundSize)
+            : extra ? Array(plan.extra.prefix(LessonSettings.roundSize)) : plan.cards
+        queue = cards.map { LessonCard(item: $0) }
         isExtra = extra && !queue.isEmpty
         isPractice = practice && !queue.isEmpty
-        // This lesson first, then the next one, so "Next lesson" never waits for sentences.
-        let toPrepare = lessons.prefix(2).flatMap { $0 }
-        Task { await sentences.prepare(toPrepare, context: context) }
-        // Exercises for words that are (or one slip away from) tricky, ready before they're needed.
-        // In a practice lesson any word may get one.
-        Task { await drills.prepare(practice ? toPrepare : toPrepare.filter(\.mayNeedDrill), context: context) }
+        doneAtLoad = plan.doneToday
+        dayTotal = plan.total
+        plannedCount = queue.count
+        loadedDay = .now
+        prepareAhead(from: 0, force: true)
         requeued = []
         skippedDrills = []
         drillTally = (0, 0)
@@ -563,6 +581,16 @@ struct ReviewView: View {
             }
         }
         #endif
+    }
+
+    /// Sentences (and exercises for words one slip from tricky) for the next 20 cards, written in
+    /// the background every 10 cards, so the session never waits.
+    private func prepareAhead(from position: Int, force: Bool = false) {
+        guard force || position % 10 == 0, position < queue.count else { return }
+        let next = queue[position..<min(position + 20, queue.count)].map(\.item)
+        Task { await sentences.prepare(next, context: context) }
+        // In a practice round any word may get an exercise.
+        Task { await drills.prepare(isPractice ? next : next.filter(\.mayNeedDrill), context: context) }
     }
 
     /// Highlights the item inside the sentence, ignoring case, accents and a leading article.

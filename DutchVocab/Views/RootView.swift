@@ -110,8 +110,8 @@ struct RootView: View {
                 StoryService.removeTextsWithoutLevel(in: context)
                 // Write fresh sentences for today's reviews in the background.
                 SentenceService.discardOutdated(in: context)
-                let lessons = LessonPlanner.today(in: context).lessons(size: LessonSettings.size)
-                await SentenceService.shared.prepare(lessons.prefix(2).flatMap { $0 }, context: context)
+                let today = LessonPlanner.today(in: context).cards
+                await SentenceService.shared.prepare(Array(today.prefix(20)), context: context)
                 // Keep one unread story ready in Read.
                 await StoryService.shared.prepareIfNeeded(context: context)
                 // Words I added without a level, type or theme get one (AI lookup, one by one).

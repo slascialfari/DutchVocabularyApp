@@ -82,13 +82,13 @@ struct ReviewSchedulerTests {
 }
 
 struct LessonSettingsTests {
-    @Test func lessonCountRoundsUp() {
-        #expect(LessonSettings.lessons(for: 0, size: 10) == 0)
-        #expect(LessonSettings.lessons(for: 10, size: 10) == 1)
-        #expect(LessonSettings.lessons(for: 34, size: 10) == 4)
-        #expect(LessonSettings.lessons(for: 3, size: 5) == 1)
+    @Test func minutesBecomeCardsAndTheMixSplitsThem() {
+        let mix = DailyMix(minutes: 10, newPercent: 20, spotPercent: 10)
+        #expect(mix.cards == 30)
+        #expect(mix.shares == (reviews: 21, new: 6, spot: 3))
+        #expect(DailyMix(minutes: 5, newPercent: 0, spotPercent: 0).shares == (reviews: 15, new: 0, spot: 0))
+        #expect(DailyMix(cards: 3, newPercent: 50, spotPercent: 20).shares.reviews >= 0)
     }
-
 }
 
 struct FadingTests {

@@ -6,20 +6,24 @@ struct HomeView: View {
     var openReview: () -> Void
 
     @Query private var items: [LearningItem]
-    @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
-    @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
-    @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
+    // Read so Home updates when the daily time or mix changes in Settings.
+    @AppStorage(LessonSettings.minutesKey) private var minutes = LessonSettings.defaultMinutes
+    @AppStorage(LessonSettings.newPercentKey) private var newPercent = LessonSettings.defaultNewPercent
+    @AppStorage(LessonSettings.spotPercentKey) private var spotPercent = LessonSettings.defaultSpotPercent
+    @AppStorage(LessonSettings.pauseNewKey) private var pauseNew = true
     @State private var query = ProcessInfo.processInfo.arguments.firstIndex(of: "-search").flatMap {
         let args = ProcessInfo.processInfo.arguments
         return $0 + 1 < args.count ? args[$0 + 1] : nil
     } ?? ""
     @State private var selected: SelectedWord?
+    /// Simulator only: `-openSettings` opens Settings at launch (screenshots).
+    @State private var settingsAtLaunch = ProcessInfo.processInfo.arguments.contains("-openSettings")
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
-    @AppStorage(LessonSettings.cardsPerDayKey) private var cardsPerDay = LessonSettings.defaultCardsPerDay
     private var plan: DailyPlan {
-        LessonPlanner.plan(items, newPerDay: newPerDay, spotChecksPerDay: spotChecksPerDay, cardsPerDay: cardsPerDay)
+        _ = (minutes, newPercent, spotPercent, pauseNew)
+        return LessonPlanner.plan(items, mix: LessonSettings.mix)
     }
     private var known: Int { items.filter { $0.status == .known }.count }
     private var mastered: Int { items.filter { $0.status == .mastered }.count }
@@ -33,20 +37,25 @@ struct HomeView: View {
                 VStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 12) {
                         let plan = self.plan
-                        let lessons = plan.lessons(size: lessonSize).count
                         sectionTitle("Today")
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text("\(lessons)").font(.system(size: 44, weight: .bold))
-                            Text(lessons == 1 ? "lesson" : "lessons").foregroundStyle(.secondary)
+                            Text("\(plan.total)").font(.system(size: 44, weight: .bold))
+                            Text("cards · about \(max(1, (plan.total * DailyMix.secondsPerCard + 30) / 60)) min")
+                                .foregroundStyle(.secondary)
                         }
-                        if lessons > 0 {
-                            Text("\(plan.cardCount) cards: \(plan.reviews.count) to review, \(plan.new.count) new"
+                        if plan.total > 0 {
+                            ProgressView(value: Double(plan.doneToday), total: Double(plan.total))
+                                .tint(.accent)
+                        }
+                        if !plan.isEmpty {
+                            Text((plan.doneToday > 0 ? "\(plan.doneToday) done · \(plan.cardCount) to go: " : "")
+                                 + "\(plan.reviews.count) to review, \(plan.new.count) new"
                                  + (plan.spotChecks.isEmpty ? "" : ", \(plan.spotChecks.count) spot \(plan.spotChecks.count == 1 ? "check" : "checks")")
-                                + (plan.laterReviews.isEmpty ? "" : ". \(plan.laterReviews.count) more reviews wait for tomorrow."))
+                                 + (plan.laterReviews.isEmpty ? "." : ". \(plan.laterReviews.count) more reviews wait for tomorrow."))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Button(action: openReview) {
-                                Text("Start lesson")
+                                Text(plan.doneToday > 0 ? "Continue" : "Start")
                                     .font(.headline)
                                     .frame(maxWidth: .infinity, minHeight: 52)
                             }
@@ -64,7 +73,7 @@ struct HomeView: View {
                                     ? "All done for today. \(plan.laterReviews.count) more reviews can wait for tomorrow; Keep going in Lessons if you have time."
                                     : plan.extraNew.isEmpty
                                         ? "All done for today. Cards come back when they're due."
-                                        : "All done for today. \(plan.extraNew.count) new words are waiting; an extra lesson is available in Lessons.")
+                                        : "All done for today. \(plan.extraNew.count) new words are waiting; Keep going in Lessons if you have time.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
@@ -117,6 +126,7 @@ struct HomeView: View {
                 }
             }
             #endif
+            .navigationDestination(isPresented: $settingsAtLaunch) { SettingsView() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {

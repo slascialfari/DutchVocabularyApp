@@ -51,7 +51,7 @@ struct StoryTests {
         let item = LearningItem(key: "zin", dutch: "de zin", english: "x", kind: .word, cefr: "A2", frequencyRank: 1)
         item.applyCheck(.known)
         item.markNotKnown()
-        let plan = LessonPlanner.plan([item], newPerDay: 20)
+        let plan = LessonPlanner.plan([item], mix: DailyMix(minutes: 10, newPercent: 20, spotPercent: 0))
         #expect(item.status == .learning)
         #expect(plan.new.map(\.key) == ["zin"])
     }

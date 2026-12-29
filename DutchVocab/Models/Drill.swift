@@ -156,7 +156,7 @@ enum FollowUp: Equatable {
 }
 
 enum DrillSettings {
-    /// At most this many exercises per lesson, so lessons stay short.
+    /// At most this many exercises per 10 cards of a session, so it stays quick.
     static let perLesson = 3
 
     /// "About me" note (Settings), so verb scenarios are about the learner's own life.
@@ -165,9 +165,9 @@ enum DrillSettings {
     /// What follows a card: a tricky word missed or half-known gets an exercise (in place of the
     /// repeat flashcard); any other missed card comes back as a flashcard; one follow-up per card.
     static func followUp(after answer: ReviewAnswer, isTricky: Bool, alreadyFollowed: Bool,
-                         drillsInLesson: Int) -> FollowUp {
+                         drillsInLesson: Int, limit: Int = perLesson) -> FollowUp {
         guard answer != .yes, !alreadyFollowed else { return .none }
-        if isTricky, drillsInLesson < perLesson { return .drill }
+        if isTricky, drillsInLesson < limit { return .drill }
         return answer == .no ? .requeue : .none
     }
 }

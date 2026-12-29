@@ -16,48 +16,39 @@ enum ReviewAnswer: CaseIterable {
 
 /// Reviews are split into short lessons with a clear end.
 enum LessonSettings {
-    static let storageKey = "lessonSize"
-    static let options = [5, 10, 15, 20, 30]
-    static let defaultSize = 10
+    /// Minutes of practice a day; at 20 seconds a card, 10 minutes is 30 cards.
+    static let minutesKey = "dailyMinutes"
+    static let minutesOptions = [5, 10, 15, 20, 30, 45]
+    static let defaultMinutes = 10
 
-    static let newPerDayKey = "newPerDay"
-    static let newPerDayOptions = [5, 10, 20, 30, 50]
-    static let defaultNewPerDay = 20
+    /// Share of the day for new words and for spot checks, in percent; reviews get the rest.
+    static let newPercentKey = "newPercent"
+    static let newPercentOptions = [0, 10, 20, 30, 40, 50]
+    static let defaultNewPercent = 20
+    static let spotPercentKey = "spotPercent"
+    static let spotPercentOptions = [0, 5, 10, 15, 20]
+    static let defaultSpotPercent = 10
 
-    static var newPerDay: Int {
-        let stored = UserDefaults.standard.integer(forKey: newPerDayKey)
-        return newPerDayOptions.contains(stored) ? stored : defaultNewPerDay
-    }
-    static let cardsPerDayKey = "cardsPerDay"
-    /// 0 = no limit.
-    static let cardsPerDayOptions = [20, 30, 40, 50, 70, 0]
-    /// About 10 minutes a day (20 seconds a card).
-    static let defaultCardsPerDay = 30
-    /// The most cards in a day's plan, reviews first (0 = no limit).
-    static var cardsPerDay: Int {
-        let stored = UserDefaults.standard.object(forKey: cardsPerDayKey) as? Int
-        return stored.map { cardsPerDayOptions.contains($0) ? $0 : defaultCardsPerDay } ?? defaultCardsPerDay
-    }
-    static let spotChecksKey = "spotChecksPerDay"
-    static let spotChecksOptions = [0, 5, 10, 15, 20]
-    static let defaultSpotChecks = 10
-    /// Known and mastered words re-tested per day (S6).
-    static var spotChecksPerDay: Int {
-        let stored = UserDefaults.standard.object(forKey: spotChecksKey) as? Int
-        return stored.map { spotChecksOptions.contains($0) ? $0 : defaultSpotChecks } ?? defaultSpotChecks
+    static let pauseNewKey = "pauseNewWhenBehind"
+
+    /// Cards in a practice round and in each "Keep going" round.
+    static let roundSize = 10
+
+    private static func stored(_ key: String, in options: [Int], default value: Int) -> Int {
+        let stored = UserDefaults.standard.object(forKey: key) as? Int
+        return stored.map { options.contains($0) ? $0 : value } ?? value
     }
 
-    /// A missed card comes back after this many other cards in the same lesson.
+    static var mix: DailyMix {
+        DailyMix(
+            minutes: stored(minutesKey, in: minutesOptions, default: defaultMinutes),
+            newPercent: stored(newPercentKey, in: newPercentOptions, default: defaultNewPercent),
+            spotPercent: stored(spotPercentKey, in: spotPercentOptions, default: defaultSpotPercent),
+            pauseNewWhenBehind: UserDefaults.standard.object(forKey: pauseNewKey) as? Bool ?? true)
+    }
+
+    /// A missed card comes back after this many other cards in the session.
     static let requeueGap = 3
-
-    static var size: Int {
-        let stored = UserDefaults.standard.integer(forKey: storageKey)
-        return options.contains(stored) ? stored : defaultSize
-    }
-
-    static func lessons(for cards: Int, size: Int = size) -> Int {
-        cards == 0 ? 0 : (cards + size - 1) / size
-    }
 }
 
 /// Simple spaced-repetition schedule: gaps grow with each "Got it", shrink back on "No".
