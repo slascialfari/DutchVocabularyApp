@@ -433,9 +433,11 @@ struct NetworkView: View {
                             ExplainBox(item: item, inNetwork: true).id(item.key)
                         }
                         .scrollBounceBehavior(.basedOnSize)
+                        // A new answer scrolls into view; the explanation still opens at its top.
+                        .defaultScrollAnchor(.bottom, for: .sizeChanges)
                     }
                 }
-                .frame(maxHeight: 230, alignment: .top)
+                .frame(maxHeight: cardTab == .explain ? 320 : 230, alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -232,10 +232,12 @@ struct ReviewView: View {
                             networkRequest = NetworkRequest(key: item.key)
                         } label: {
                             Label("See in network", systemImage: "point.3.connected.trianglepath.dotted")
-                                .font(.subheadline.weight(.medium))
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered)
-                        .padding(.top, 4)
+                        .tint(.accent)
+                        .padding(.top, 2)
                         #if DEBUG
                         .task {
                             // Simulator only: `-lessonNetwork` opens the network from the first revealed card.
