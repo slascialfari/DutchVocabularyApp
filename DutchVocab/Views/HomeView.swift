@@ -115,7 +115,7 @@ struct HomeView: View {
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
             .sheet(item: $selected) { word in
-                WordSheet(word: word).presentationDetents([.height(300)])
+                WordSheet(word: word).presentationDetents([.medium, .large])
             }
             #if DEBUG
             .task {

@@ -31,9 +31,18 @@ struct StoryView: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(item: $selected) { word in
                 WordSheet(word: word)
-                    .presentationDetents([.height(300)])
+                    .presentationDetents([.medium, .large])
             }
             .onAppear {
+                #if DEBUG
+                // `-storyTap WORD`: tap the first use of that word (Simulator screenshots).
+                let args = ProcessInfo.processInfo.arguments
+                if let i = args.firstIndex(of: "-storyTap"), i + 1 < args.count, selected == nil,
+                   let line = content.lines.first(where: { $0.text.split(separator: " ")
+                       .contains { StoryContent.normalise(String($0)) == args[i + 1] } }) {
+                    selected = SelectedWord(token: args[i + 1], gloss: content.gloss(for: args[i + 1]), sentence: line.text)
+                }
+                #endif
                 if !story.isRead {
                     story.isRead = true
                     try? context.save()

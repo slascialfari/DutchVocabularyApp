@@ -108,7 +108,7 @@ struct ReviewView: View {
             }
             .sheet(item: $lookup) { word in
                 WordSheet(word: word)
-                    .presentationDetents([.height(300)])
+                    .presentationDetents([.medium, .large])
             }
             .sheet(item: $networkRequest) { request in
                 NetworkSheet(key: request.key)

@@ -10,7 +10,8 @@ struct SelectedWord: Identifiable {
     let sentence: String
 }
 
-/// Meaning of a tapped word, and how it relates to the learner's word list.
+/// Meaning of a tapped word, and how it relates to the learner's word list:
+/// its general meanings, what it means in this sentence, and the expression it is part of.
 struct WordSheet: View {
     let word: SelectedWord
 
@@ -19,52 +20,151 @@ struct WordSheet: View {
     @State private var lookedUp: WordLookup.Result?
     @State private var lookupError: String?
     @State private var added = false
+    @State private var addedExpression = false
     @State private var speaker = Speaker()
 
-    private var lemma: String? { word.gloss?.lemma ?? lookedUp?.lemma }
-    private var english: String? { word.gloss?.english ?? lookedUp?.english }
+    private var lemma: String? { lookedUp?.lemma ?? word.gloss?.lemma }
+    /// Meaning in this sentence (the story glossary has it at once).
+    private var english: String? { lookedUp?.english ?? word.gloss?.english }
+    private var inSentence: Bool { !word.sentence.isEmpty }
     private var item: LearningItem? { LearningItem.match(lemma: lemma ?? StoryContent.normalise(word.token), in: items) }
+    private var expression: String? { lookedUp?.shownExpression }
+    private var expressionItem: LearningItem? { expression.flatMap { LearningItem.match(lemma: $0, in: items) } }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text(StoryContent.normalise(word.token)).font(.title.bold())
-                Spacer()
-                Button {
-                    speaker.speak(StoryContent.normalise(word.token))
-                } label: {
-                    Image(systemName: "speaker.wave.2.fill")
-                        .frame(width: 44, height: 44)
-                        .background(Color(.secondarySystemBackground), in: Circle())
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text(StoryContent.normalise(word.token)).font(.title.bold())
+                    Spacer()
+                    Button {
+                        speaker.speak(StoryContent.normalise(word.token))
+                    } label: {
+                        Image(systemName: "speaker.wave.2.fill")
+                            .frame(width: 44, height: 44)
+                            .background(Color(.secondarySystemBackground), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play pronunciation")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Play pronunciation")
-            }
-            if let lemma, let english {
-                (Text(lemma).bold() + Text(" — \(english)").foregroundStyle(.secondary))
-                    .font(.headline)
-                statusAndAction
-            } else if let lookupError {
-                Text(lookupError).foregroundStyle(.secondary)
-                // Still useful without a meaning: the word may already be in the list.
-                if item != nil { statusAndAction }
-            } else {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text("Looking it up…").foregroundStyle(.secondary)
+                if let lemma, let english {
+                    meanings(lemma: lemma, english: english)
+                    if inSentence, lookedUp?.showsMeaningHere ?? true { hereBox(english: english) }
+                    statusAndAction
+                    if expression != nil { expressionAction }
+                } else if let lookupError {
+                    Text(lookupError).foregroundStyle(.secondary)
+                    // Still useful without a meaning: the word may already be in the list.
+                    if item != nil { statusAndAction }
+                } else {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Looking it up…").foregroundStyle(.secondary)
+                    }
                 }
             }
-            Spacer(minLength: 0)
+            .padding(24)
         }
-        .padding(24)
         .task {
-            guard word.gloss == nil, lookedUp == nil else { return }
+            // Stories have the meaning here from their glossary; the lookup adds the general
+            // meanings and the expression.
+            guard lookedUp == nil else { return }
             do {
                 lookedUp = try await WordLookup.shared.lookup(token: word.token, sentence: word.sentence)
             } catch {
-                lookupError = error.localizedDescription
+                if word.gloss == nil { lookupError = error.localizedDescription }
             }
         }
+    }
+
+    /// "de zin = sense · sentence · desire".
+    private func meanings(lemma: String, english: String) -> some View {
+        let general = lookedUp?.meanings.filter { !$0.isEmpty } ?? []
+        return VStack(alignment: .leading, spacing: 4) {
+            if !general.isEmpty {
+                (Text(lemma).bold() + Text(" = ").foregroundStyle(.secondary)
+                    + Text(general.joined(separator: " · ")).foregroundStyle(.secondary))
+                    .font(.headline)
+            } else if !inSentence || lookedUp != nil {
+                (Text(lemma).bold() + Text(" = \(english)").foregroundStyle(.secondary)).font(.headline)
+            } else {
+                Text(lemma).font(.headline.bold())
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Looking up its other meanings…").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    /// What it means in this sentence, and the expression it is part of.
+    private func hereBox(english: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("IN THIS SENTENCE")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentDeep)
+            if let expression, let lookedUp {
+                (Text(expression).bold() + Text(" = \(lookedUp.expressionEnglish)"))
+                    .font(.body)
+            }
+            (Text(StoryContent.normalise(word.token)).bold() + Text(" here = \(english)"))
+                .font(expression == nil ? .body : .subheadline)
+                .foregroundStyle(expression == nil ? Color.primary : Color.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentTint, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder
+    private var expressionAction: some View {
+        if let expression, let lookedUp {
+            if addedExpression {
+                Label("“\(expression)” added to your lessons", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(Color.accentDeep)
+            } else if let expressionItem {
+                switch expressionItem.status {
+                case .known, .mastered:
+                    Text("You marked “\(expression)” as known.").font(.subheadline).foregroundStyle(.secondary)
+                case .learning:
+                    Text("You're learning “\(expression)”.").font(.subheadline).foregroundStyle(.secondary)
+                case .unseen:
+                    expressionButton("Add “\(expression)” to my lessons") { expressionItem.markNotKnown() }
+                }
+            } else {
+                expressionButton("Add “\(expression)” to my lessons") {
+                    let new = LearningItem(
+                        key: expression.lowercased(), dutch: expression, english: lookedUp.expressionEnglish,
+                        kind: .expression, cefr: "–", frequencyRank: FrequencyTable.shared.rank(expression),
+                        checkOrder: LearningItem.userAddedCheckOrder,
+                        examples: [ExampleSentence(dutch: word.sentence, english: "")])
+                    new.isUserAdded = true
+                    context.insert(new)
+                    new.markNotKnown()
+                    Task {
+                        try? await NetworkLinker.shared.link(new, in: context)
+                        // Level and theme of the expression itself.
+                        if let result = try? await WordLookup.shared.lookup(token: expression, sentence: "") {
+                            new.cefr = result.cefr
+                            new.theme = result.theme
+                            try? context.save()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func expressionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            try? context.save()
+            addedExpression = true
+        } label: {
+            Text(title).font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+        }
+        .buttonStyle(.bordered)
+        .tint(.accent)
     }
 
     @ViewBuilder
@@ -81,11 +181,11 @@ struct WordSheet: View {
                 Text("You're learning this one.").font(.subheadline).foregroundStyle(.secondary)
             case .unseen:
                 Text("In your word list, not checked yet.").font(.subheadline).foregroundStyle(.secondary)
-                actionButton("Add to my lessons") { item.markNotKnown() }
+                actionButton(addTitle) { item.markNotKnown() }
             }
         } else if let lemma, let english {
             Text("Not in your word list yet.").font(.subheadline).foregroundStyle(.secondary)
-            actionButton("Add to my lessons") {
+            actionButton(addTitle) {
                 let new = LearningItem(
                     key: lemma.lowercased(), dutch: lemma, english: english,
                     kind: lookedUp.flatMap { ItemKind(rawValue: $0.kind) } ?? Self.guessKind(lemma),
@@ -110,6 +210,12 @@ struct WordSheet: View {
                 }
             }
         }
+    }
+
+    /// Names the word when an expression is offered too, so the two buttons can't be confused.
+    private var addTitle: String {
+        guard expression != nil, let lemma else { return "Add to my lessons" }
+        return "Add “\(lemma)” to my lessons"
     }
 
     private static func guessKind(_ lemma: String) -> ItemKind {

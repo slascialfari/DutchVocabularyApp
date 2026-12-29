@@ -4,12 +4,27 @@ import Testing
 
 struct WordLookupTests {
     @Test func decodesLookupReply() throws {
-        let content = #"{"lemma":"opbellen","english":"to call, to phone","kind":"separableVerb","cefr":"A2","theme":"talking & communication"}"#
+        let content = #"{"lemma":"opbellen","english":"to call, to phone","meanings":["to call"],"expression":"","expressionEnglish":"","kind":"separableVerb","cefr":"A2","theme":"talking & communication"}"#
         let body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": content]]]])
         let result: WordLookup.Result = try OpenAIClient.decodeContent(body)
         #expect(result.lemma == "opbellen")
         #expect(ItemKind(rawValue: result.kind) == .separableVerb)
         #expect(Themes.all.contains(result.theme))
+    }
+
+    @Test func showsTheExpressionOnlyWhenItIsMoreThanTheWord() {
+        func result(_ lemma: String, _ expression: String, meanings: [String] = []) -> WordLookup.Result {
+            WordLookup.Result(lemma: lemma, english: "", meanings: meanings, expression: expression,
+                              expressionEnglish: "", kind: "word", cefr: "A2", theme: Themes.all[0])
+        }
+        #expect(result("de zin", "zin hebben in").shownExpression == "zin hebben in")
+        #expect(result("de zin", "").shownExpression == nil)
+        #expect(result("de zin", "zin").shownExpression == nil)
+        #expect(result("opbellen", " opbellen ").shownExpression == nil)
+        // The "in this sentence" line only when it adds something.
+        #expect(result("de zin", "zin hebben in").showsMeaningHere)
+        #expect(result("de zin", "", meanings: ["sense", "sentence"]).showsMeaningHere)
+        #expect(!result("de trein", "", meanings: ["train"]).showsMeaningHere)
     }
 
     @Test func targetRangeCoversEveryWordOfAnExpression() throws {
