@@ -337,7 +337,12 @@ struct ReviewView: View {
 
     @ViewBuilder
     private func doneText(_ plan: DailyPlan) -> some View {
-        if !plan.extraNew.isEmpty {
+        if !plan.laterReviews.isEmpty {
+            Text("Today's cards are done. \(plan.laterReviews.count) more reviews didn't fit today's limit of \(LessonSettings.cardsPerDay) and come first tomorrow. Do some now if you have time.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            primaryButton("Keep going") { loadQueue(extra: true) }
+        } else if !plan.extraNew.isEmpty {
             Text("\(plan.extraNew.count) new words are waiting beyond today's limit of \(LessonSettings.newPerDay). They'll come in over the next days, or you can start them now.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -489,7 +494,7 @@ struct ReviewView: View {
         let plan = LessonPlanner.today(in: context)
         let lessons = practice
             ? [LessonPlanner.practice(in: context, size: lessonSize)].filter { !$0.isEmpty }
-            : extra ? DailyPlan.split(plan.extraNew, size: lessonSize) : plan.lessons(size: lessonSize)
+            : extra ? DailyPlan.split(plan.extra, size: lessonSize) : plan.lessons(size: lessonSize)
         queue = (lessons.first ?? []).map { LessonCard(item: $0) }
         isExtra = extra && !queue.isEmpty
         isPractice = practice && !queue.isEmpty

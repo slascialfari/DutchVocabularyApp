@@ -9,11 +9,17 @@ struct SettingsView: View {
     @AppStorage(LessonSettings.storageKey) private var lessonSize = LessonSettings.defaultSize
     @AppStorage(LessonSettings.newPerDayKey) private var newPerDay = LessonSettings.defaultNewPerDay
     @AppStorage(LessonSettings.spotChecksKey) private var spotChecksPerDay = LessonSettings.defaultSpotChecks
+    @AppStorage(LessonSettings.cardsPerDayKey) private var cardsPerDay = LessonSettings.defaultCardsPerDay
     @AppStorage(DrillSettings.aboutMeKey) private var aboutMe = ""
 
     var body: some View {
         Form {
             Section {
+                Picker("Cards per day", selection: $cardsPerDay) {
+                    ForEach(LessonSettings.cardsPerDayOptions, id: \.self) {
+                        Text($0 == 0 ? "No limit" : "\($0) (about \(max(1, $0 / 3)) min)").tag($0)
+                    }
+                }
                 Picker("Cards per lesson", selection: $lessonSize) {
                     ForEach(LessonSettings.options, id: \.self) { Text("\($0)").tag($0) }
                 }
@@ -26,7 +32,7 @@ struct SettingsView: View {
             } header: {
                 Text("Lessons")
             } footer: {
-                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards you marked in Progress. About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
+                Text("Each day's lessons combine cards scheduled for review with up to \(newPerDay) new cards you marked in Progress\(cardsPerDay == 0 ? "" : ", up to \(cardsPerDay) cards in all. Reviews come first and new words fill the room that's left, so on a busy review day new words pause; reviews that don't fit wait for tomorrow"). About 20 seconds per card, so 10 cards is roughly a 3-minute lesson. A missed card comes back \(LessonSettings.requeueGap) cards later in the same lesson, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
             }
 
             Section {

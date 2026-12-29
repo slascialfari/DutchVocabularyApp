@@ -112,3 +112,72 @@ struct LessonPlannerTests {
         #expect(old.dueDate == due)
     }
 }
+
+struct DailyLimitTests {
+    private let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        return c
+    }()
+    private var now: Date { cal.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 9))! }
+    private var day: TimeInterval { 86_400 }
+
+    private func waiting(_ n: Int) -> LearningItem {
+        let it = LearningItem(key: "w\(n)", dutch: "w\(n)", english: "x", kind: .word, cefr: "A1", frequencyRank: n, checkOrder: n)
+        it.applyCheck(.unknown, now: now.addingTimeInterval(-10 * day))
+        return it
+    }
+
+    /// A card first practised `daysAgo` days ago with Yes, so it's due today.
+    private func due(_ n: Int, daysAgo: Double = 3) -> LearningItem {
+        let it = waiting(n)
+        it.applyReview(.yes, now: now.addingTimeInterval(-daysAgo * day))
+        return it
+    }
+
+    @Test func noLimitKeepsEveryReview() {
+        let items = (1...40).map { due($0) } + (41...60).map(waiting)
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, calendar: cal)
+        #expect(plan.reviews.count == 40)
+        #expect(plan.new.count == 20)
+        #expect(plan.laterReviews.isEmpty)
+    }
+
+    @Test func heavyReviewDayPausesNewWordsAndMovesTheRestToTomorrow() {
+        let items = (1...40).map { due($0) } + (41...60).map(waiting)
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, cardsPerDay: 30, calendar: cal)
+        #expect(plan.cardCount == 30)
+        #expect(plan.reviews.count == 30)
+        #expect(plan.new.isEmpty)
+        #expect(plan.laterReviews.count == 10)
+        #expect(plan.extra.count == 30)          // 10 reviews, then the 20 new words
+        let reviewsFirst = plan.extra.prefix(10).allSatisfy { $0.hasBeenReviewed }
+        #expect(reviewsFirst)
+    }
+
+    @Test func newWordsFillTheRoomLeft() {
+        let items = (1...12).map { due($0) } + (13...40).map(waiting)
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, cardsPerDay: 30, calendar: cal)
+        #expect(plan.reviews.count == 12)
+        #expect(plan.new.count == 18)
+        #expect(plan.extraNew.count == 10)
+    }
+
+    @Test func cardsDoneTodayCountTowardsTheLimit() {
+        let items = (1...40).map { due($0) }
+        for it in items.prefix(25) { it.applyReview(.yes, now: now) }
+        let plan = LessonPlanner.plan(items, now: now, newPerDay: 20, cardsPerDay: 30, calendar: cal)
+        #expect(plan.reviews.count == 5)
+        #expect(plan.laterReviews.count == 10)
+    }
+
+    @Test func shortestGapComesFirstWhenOverTheLimit() {
+        let fragile = waiting(1)
+        fragile.applyReview(.no, now: now.addingTimeInterval(-1 * day))   // gap 0, due again
+        let steady = (2...6).map { due($0, daysAgo: 3) }
+        let plan = LessonPlanner.plan([fragile] + steady, now: now, newPerDay: 0, cardsPerDay: 20, calendar: cal)
+        #expect(plan.reviews.count == 6)
+        let tight = LessonPlanner.plan([fragile] + steady, now: now, newPerDay: 0, cardsPerDay: 1, calendar: cal)
+        #expect(tight.reviews.map(\.key) == ["w1"])
+    }
+}

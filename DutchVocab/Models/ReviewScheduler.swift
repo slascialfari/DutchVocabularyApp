@@ -28,6 +28,16 @@ enum LessonSettings {
         let stored = UserDefaults.standard.integer(forKey: newPerDayKey)
         return newPerDayOptions.contains(stored) ? stored : defaultNewPerDay
     }
+    static let cardsPerDayKey = "cardsPerDay"
+    /// 0 = no limit.
+    static let cardsPerDayOptions = [20, 30, 40, 50, 70, 0]
+    /// About 10 minutes a day (20 seconds a card).
+    static let defaultCardsPerDay = 30
+    /// The most cards in a day's plan, reviews first (0 = no limit).
+    static var cardsPerDay: Int {
+        let stored = UserDefaults.standard.object(forKey: cardsPerDayKey) as? Int
+        return stored.map { cardsPerDayOptions.contains($0) ? $0 : defaultCardsPerDay } ?? defaultCardsPerDay
+    }
     static let spotChecksKey = "spotChecksPerDay"
     static let spotChecksOptions = [0, 5, 10, 15, 20]
     static let defaultSpotChecks = 10

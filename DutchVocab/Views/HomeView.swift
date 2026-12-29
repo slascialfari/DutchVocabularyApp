@@ -17,7 +17,10 @@ struct HomeView: View {
 
     private var checked: Int { items.filter { $0.status != .unseen }.count }
     private var learning: Int { items.filter { $0.status == .learning }.count }
-    private var plan: DailyPlan { LessonPlanner.plan(items, newPerDay: newPerDay, spotChecksPerDay: spotChecksPerDay) }
+    @AppStorage(LessonSettings.cardsPerDayKey) private var cardsPerDay = LessonSettings.defaultCardsPerDay
+    private var plan: DailyPlan {
+        LessonPlanner.plan(items, newPerDay: newPerDay, spotChecksPerDay: spotChecksPerDay, cardsPerDay: cardsPerDay)
+    }
     private var known: Int { items.filter { $0.status == .known }.count }
     private var mastered: Int { items.filter { $0.status == .mastered }.count }
 
@@ -38,7 +41,8 @@ struct HomeView: View {
                         }
                         if lessons > 0 {
                             Text("\(plan.cardCount) cards: \(plan.reviews.count) to review, \(plan.new.count) new"
-                                 + (plan.spotChecks.isEmpty ? "" : ", \(plan.spotChecks.count) spot \(plan.spotChecks.count == 1 ? "check" : "checks")"))
+                                 + (plan.spotChecks.isEmpty ? "" : ", \(plan.spotChecks.count) spot \(plan.spotChecks.count == 1 ? "check" : "checks")")
+                                + (plan.laterReviews.isEmpty ? "" : ". \(plan.laterReviews.count) more reviews wait for tomorrow."))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Button(action: openReview) {
@@ -56,9 +60,11 @@ struct HomeView: View {
                         } else {
                             Text(learning == 0
                                  ? "Mark words you don't know in Progress (✕ or ?) to start your lessons."
-                                 : plan.extraNew.isEmpty
-                                    ? "All done for today. Cards come back when they're due."
-                                    : "All done for today. \(plan.extraNew.count) new words are waiting; an extra lesson is available in Lessons.")
+                                 : !plan.laterReviews.isEmpty
+                                    ? "All done for today. \(plan.laterReviews.count) more reviews can wait for tomorrow; Keep going in Lessons if you have time."
+                                    : plan.extraNew.isEmpty
+                                        ? "All done for today. Cards come back when they're due."
+                                        : "All done for today. \(plan.extraNew.count) new words are waiting; an extra lesson is available in Lessons.")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
