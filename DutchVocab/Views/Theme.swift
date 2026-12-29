@@ -3,10 +3,18 @@ import SwiftUI
 extension Color {
     /// Burnt orange from the prototype (#C2410C).
     static let accent = Color(red: 0xC2 / 255, green: 0x41 / 255, blue: 0x0C / 255)
-    /// Light orange tint (#FFF1E8) for badges and highlights.
-    static let accentTint = Color(red: 0xFF / 255, green: 0xF1 / 255, blue: 0xE8 / 255)
-    /// Darker orange (#9A3412) for text on the tint.
-    static let accentDeep = Color(red: 0x9A / 255, green: 0x34 / 255, blue: 0x12 / 255)
+    /// Light orange tint (#FFF1E8) for badges and highlights; a dark warm brown (#3A2418) in dark mode.
+    static let accentTint = adaptive(light: 0xFFF1E8, dark: 0x3A2418)
+    /// Darker orange (#9A3412) for text on the tint; a light orange (#FDBA8C) in dark mode.
+    static let accentDeep = adaptive(light: 0x9A3412, dark: 0xFDBA8C)
+
+    private static func adaptive(light: Int, dark: Int) -> Color {
+        func color(_ hex: Int) -> UIColor {
+            UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                    blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        }
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? color(dark) : color(light) })
+    }
 }
 
 /// Small rounded label, e.g. "Separable verb" or "B1".
