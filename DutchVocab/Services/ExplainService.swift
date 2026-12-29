@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// A short AI explanation of an expression, separable verb or particle, kept on the card.
+/// A short AI explanation of a word, expression, separable verb or particle, kept on the card.
 struct ItemExplanation: Codable, Hashable {
-    /// Word-by-word English ("voor elkaar" → "for each other").
+    /// Word-by-word English ("voor elkaar" → "for each other"); "" for a simple word with no parts.
     var literal: String
     /// Why it means what it means.
     var why: String
@@ -22,11 +22,13 @@ final class ExplainService {
     private(set) var loading: Set<String> = []
 
     static let prompt = """
-    A Dutch learner (English speaker, about A2) wants to understand a Dutch expression, \\
+    A Dutch learner (English speaker, about A2) wants to understand a Dutch word, expression, \
     separable verb or particle so it sticks. Be brief, concrete and correct.
-    literal: a word-by-word English rendering of the Dutch ("voor elkaar" → "for each other").
+    literal: a word-by-word or part-by-part English rendering ("voor elkaar" → "for each other",
+      "ziekenhuis" → "sick-house"); the empty string for a simple word with no parts.
     why: 1-2 short sentences on why it means what it means: the logic or image behind it, or
-      what each part contributes. Plain English, no grammar jargon.
+      what each part contributes; for a simple word, how it is used and where it differs from
+      the English. Plain English, no grammar jargon.
     contrast: if a look-alike could confuse the learner (the bare word, a near-identical
       phrase, the same verb without its particle), one short sentence telling them apart, with
       both in Dutch; otherwise the empty string.
@@ -44,7 +46,8 @@ final class ExplainService {
         ],
     ] }
 
-    /// Whether a card gets the "Explain this" button: anything that isn't a plain word.
+    /// Whether a lesson card gets the "Explain this" button: anything that isn't a plain word.
+    /// (In the network every word can be explained.)
     static func offers(_ item: LearningItem) -> Bool { item.kind != .word }
 
     /// Explains the item (once) and stores the explanation on it.

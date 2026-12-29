@@ -1,8 +1,7 @@
 import SwiftUI
 
 /// A practice exercise for a tricky word, answered with taps only (R1–R4).
-/// Reports the result once (`onResult`), then waits for `onContinue`; a right answer moves on
-/// by itself after a moment.
+/// Reports the result once (`onResult`), then stays on the result until I tap Continue (`onContinue`).
 struct DrillCard: View {
     let item: LearningItem
     let drill: Drill
@@ -267,11 +266,5 @@ struct DrillCard: View {
     private func finish(_ right: Bool) {
         withAnimation(.snappy) { result = right }
         onResult(right)
-        if right {
-            Task { @MainActor in
-                try? await Task.sleep(for: .seconds(1.6))
-                onContinue()
-            }
-        }
     }
 }

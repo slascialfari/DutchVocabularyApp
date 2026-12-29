@@ -80,15 +80,6 @@ final class DrillService {
     key: copy the input key exactly.
     """
 
-    static let webPrompt = """
-    You draw a word web to help one Dutch learner (\(learner)) remember a Dutch item. \
-    Give 5-6 nodes around it: 1-2 family words or compounds, 1 fixed phrase with the item, \
-    1 place or situation where you meet it, and 2-3 words from KNOWN that are close in meaning \
-    or often appear with it (for an abstract word or expression: its opposite, a typical \
-    partner word, a situation). link = family | phrase | situation | related | known. \
-    english: 1-4 words. Natural Netherlands Dutch; nouns with their article.
-    """
-
     private static let str: [String: Any] = ["type": "string"]
     private static var nodeSchema: [String: Any] { [
         "type": "object", "additionalProperties": false, "required": ["dutch", "english", "link"],
@@ -115,11 +106,6 @@ final class DrillService {
                 ],
             ],
         ]],
-    ] }
-
-    private static var webSchema: [String: Any] { [
-        "type": "object", "additionalProperties": false, "required": ["nodes"],
-        "properties": ["nodes": ["type": "array", "items": nodeSchema]],
     ] }
 
     /// One item to write an exercise for.
@@ -230,27 +216,6 @@ final class DrillService {
             system: drillPrompt, user: user, name: "exercises",
             schema: schema, key: key, effort: "medium")
         return result.items
-    }
-
-    // MARK: - Word web
-
-    /// Draws the item's word web (once) and stores it on the item.
-    func web(for item: LearningItem, context: ModelContext) async throws {
-        guard item.wordWeb == nil, !loading.contains(item.key) else { return }
-        guard let key = KeychainStore.loadKey() else { throw OpenAIError.noKey }
-        loading.insert(item.key)
-        defer { loading.remove(item.key) }
-        let all = (try? context.fetch(FetchDescriptor<LearningItem>())) ?? []
-        let shared = Self.sharedInput(all, aboutMe: "")
-        struct Input: Encodable { let item: String; let meaning: String; let known: [String] }
-        let user = String(decoding: try JSONEncoder().encode(
-            Input(item: item.dutch, meaning: item.english, known: shared.known)), as: UTF8.self)
-        struct Nodes: Decodable { let nodes: [WebNode] }
-        let result: Nodes = try await OpenAIClient.structured(
-            system: Self.webPrompt, user: user, name: "word_web",
-            schema: try JSONSerialization.data(withJSONObject: Self.webSchema), key: key)
-        item.wordWeb = Array(result.nodes.prefix(6))
-        try? context.save()
     }
 }
 

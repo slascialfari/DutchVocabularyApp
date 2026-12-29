@@ -1,9 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// N2: tie a word to one I know, with my own reason. Three taps: pick a word (suggested, or found
-/// by search: any of my words, a word from the frequency list, or anything looked up and added),
-/// pick what connects them, pick one of three reasons the AI drafts.
+/// N2: tie a word to another, my way. Pick a word (suggested, or found by search: any of my words,
+/// a word from the frequency list, or anything looked up and added), pick what connects them, and
+/// optionally add why: my own words turned into a Dutch phrase, or one of three AI suggestions.
 struct LinkItSheet: View {
     let item: LearningItem
     /// Words it's already linked to (not suggested again).
@@ -19,9 +19,18 @@ struct LinkItSheet: View {
     @State private var shown = 8
     @State private var partner: LearningItem?
     @State private var kind: LinkKind?
+    /// AI suggestions, only once asked for.
     @State private var reasons: [String]?
     @State private var drafting = false
     @State private var failed = false
+    /// "In my own words" (English is fine) and the Dutch phrase made from it.
+    @State private var ownText = ""
+    @State private var phrase: String?
+    @State private var makingPhrase = false
+    @State private var phraseFailed = false
+    /// The reason that will be saved with the link; nil saves it without one.
+    @State private var chosenReason: String?
+    @FocusState private var ownTextFocused: Bool
     @State private var query = ""
     @FocusState private var searchFocused: Bool
     /// A searched word that isn't in my words yet, while it's looked up and added.
@@ -39,7 +48,7 @@ struct LinkItSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    (Text("Tie ") + Text(item.dutch).bold() + Text(" (\(item.english)) to a word I know."))
+                    (Text("Tie ") + Text(item.dutch).bold() + Text(" (\(item.english)) to another word."))
                         .font(.headline)
                     if let partner {
                         chosen(partner)
@@ -78,15 +87,17 @@ struct LinkItSheet: View {
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-linkItSearch"), i + 1 < args.count { query = args[i + 1] }
             if let i = args.firstIndex(of: "-linkItLookup"), i + 1 < args.count { lookUp(args[i + 1]) }
-            // Simulator only: `-linkItDemo` taps through: first word, same scene, first reason.
-            if ProcessInfo.processInfo.arguments.contains("-linkItDemo"), let first = suggestions?.first {
+            // Simulator only: `-linkItDemo` picks the first word and "same scene" (nothing is saved);
+            // `-linkItPhrase TEXT` then types my own words and makes the Dutch phrase.
+            if args.contains("-linkItDemo"), let first = suggestions?.first {
                 try? await Task.sleep(for: .seconds(1.5))
                 pickPartner(first)
-                try? await Task.sleep(for: .seconds(1.5))
+                try? await Task.sleep(for: .seconds(1))
                 pickKind(.scene)
-                while reasons == nil, !failed { try? await Task.sleep(for: .milliseconds(300)) }
-                try? await Task.sleep(for: .seconds(2.5))
-                if let reason = reasons?.first { save(reason) }
+                if let i = args.firstIndex(of: "-linkItPhrase"), i + 1 < args.count {
+                    ownText = args[i + 1]
+                    makePhrase(first, .scene)
+                }
             }
             #endif
         }
@@ -293,42 +304,87 @@ struct LinkItSheet: View {
         }
     }
 
+    /// Optional: my own words made into a Dutch phrase, or an AI suggestion; then Save.
     private func reasonStep(_ partner: LearningItem, _ kind: LinkKind) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            step(3, "Which reason clicks for me?")
-            if let reasons {
-                ForEach(reasons, id: \.self) { reason in
-                    Button { save(reason) } label: {
-                        Text(reason)
-                            .font(.body)
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(14)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        VStack(alignment: .leading, spacing: 10) {
+            step(3, "Why do they go together? (optional)")
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("In my own words").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                TextField("e.g. we always buy bread at the market", text: $ownText, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($ownTextFocused)
+                    .padding(10)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                HStack(spacing: 8) {
+                    Button { makePhrase(partner, kind) } label: {
+                        Label("Make it a Dutch phrase", systemImage: "sparkles").font(.subheadline.weight(.medium))
                     }
-                    .buttonStyle(.plain)
+                    .disabled(ownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || makingPhrase)
+                    if makingPhrase { ProgressView().controlSize(.small) }
+                    Spacer()
+                    if !ownText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !makingPhrase {
+                        Button("Keep as typed") { choose(ownText.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                            .font(.subheadline)
+                    }
                 }
-                Button {
-                    draft(partner, kind)
-                } label: {
-                    Label("Three other reasons", systemImage: "arrow.clockwise").font(.subheadline.weight(.medium))
+                if phraseFailed {
+                    Text("Couldn't make a phrase right now.").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.top, 4)
-            } else if failed {
-                Text("Couldn't write reasons right now.").foregroundStyle(.secondary)
-                Button("Try again") { draft(partner, kind) }
-            } else {
+                if let phrase { option(phrase) }
+            }
+            .padding(14)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+
+            if let reasons {
+                Text("Suggestions").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                ForEach(reasons, id: \.self) { option($0) }
+                Button { draft(partner, kind) } label: {
+                    Label("Three other suggestions", systemImage: "arrow.clockwise").font(.subheadline.weight(.medium))
+                }
+            } else if drafting {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    Text("Writing three reasons…").foregroundStyle(.secondary)
+                    Text("Thinking of three reasons…").foregroundStyle(.secondary)
+                }
+            } else {
+                Button { draft(partner, kind) } label: {
+                    Label(failed ? "Couldn't suggest any. Try again" : "Suggest reasons", systemImage: "lightbulb")
+                        .font(.subheadline.weight(.medium))
                 }
             }
+
+            Button { save() } label: {
+                Text(chosenReason == nil ? "Save link without a reason" : "Save link")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+            }
+            .buttonStyle(.borderedProminent)
+            .padding(.top, 8)
         }
+    }
+
+    /// A reason I can pick (tap again to unpick).
+    private func option(_ reason: String) -> some View {
+        let picked = chosenReason == reason
+        return Button { choose(picked ? nil : reason) } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(picked ? Color.accentColor : .secondary)
+                Text(reason)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(12)
+            .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(picked ? Color.accentColor : .clear, lineWidth: 1.5))
+        }
+        .buttonStyle(.plain)
     }
 
     private func chosen(_ partner: LearningItem) -> some View {
         Button {
-            withAnimation(.snappy) { self.partner = nil; kind = nil; reasons = nil }
+            withAnimation(.snappy) { self.partner = nil; kind = nil; resetReasons() }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "link")
@@ -344,7 +400,7 @@ struct LinkItSheet: View {
 
     private func chosenKind(_ kind: LinkKind) -> some View {
         Button {
-            withAnimation(.snappy) { self.kind = nil; reasons = nil }
+            withAnimation(.snappy) { self.kind = nil; resetReasons() }
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: Self.symbol(kind))
@@ -444,13 +500,27 @@ struct LinkItSheet: View {
     }
 
     private func pickKind(_ kind: LinkKind) {
-        guard let partner else { return }
         withAnimation(.snappy) { self.kind = kind }
-        draft(partner, kind)
+    }
+
+    private func resetReasons() {
+        reasons = nil
+        drafting = false
+        failed = false
+        phrase = nil
+        phraseFailed = false
+        chosenReason = nil
+    }
+
+    private func choose(_ reason: String?) {
+        ownTextFocused = false
+        withAnimation(.snappy) { chosenReason = reason }
     }
 
     private func draft(_ partner: LearningItem, _ kind: LinkKind) {
+        if let reasons, reasons.contains(chosenReason ?? "") { chosenReason = nil }
         reasons = nil
+        drafting = true
         failed = false
         Task {
             do {
@@ -459,12 +529,36 @@ struct LinkItSheet: View {
             } catch {
                 failed = true
             }
+            drafting = false
         }
     }
 
-    private func save(_ reason: String) {
+    /// My own words → one Dutch sentence with both words (and its English), picked straight away.
+    private func makePhrase(_ partner: LearningItem, _ kind: LinkKind) {
+        let text = ownText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        ownTextFocused = false
+        makingPhrase = true
+        phraseFailed = false
+        Task {
+            do {
+                let made = try await NetworkLinker.shared.phrase(from: text, item: item, other: partner)
+                let reason = "\(made.dutch) (\(made.english))"
+                withAnimation(.snappy) {
+                    if chosenReason == phrase { chosenReason = reason }
+                    phrase = reason
+                    if chosenReason == nil { chosenReason = reason }
+                }
+            } catch {
+                phraseFailed = true
+            }
+            makingPhrase = false
+        }
+    }
+
+    private func save() {
         guard let partner, let kind else { return }
-        NetworkLinker.shared.saveOwn(from: item, to: partner, kind: kind, reason: reason, in: context)
+        NetworkLinker.shared.saveOwn(from: item, to: partner, kind: kind, reason: chosenReason ?? "", in: context)
         onSaved(partner.key)
         dismiss()
     }

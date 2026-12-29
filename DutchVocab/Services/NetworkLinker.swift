@@ -23,7 +23,7 @@ final class NetworkLinker {
 
     static let prompt = """
     You connect Dutch words in a learner's memory network (English speaker, about A2, lives in the \
-    Netherlands, Dutch partner, baby on the way). Given a NEW word and CANDIDATE words already in \
+    Netherlands). Given a NEW word and CANDIDATE words already in \
     the network, choose the 3 to 6 candidates a brain would most naturally connect it to, and say how:
     family: same root or word family (huis, thuis, huisje); together: said together in a common \
     phrase (koffie, zetten); scene: same everyday situation (kassa, bon, pinnen); close: close in \
@@ -148,7 +148,20 @@ final class NetworkLinker {
     }
 
     static let reasonPrompt = """
-    A Dutch learner wants to tie a word they struggle with to a word they already know, so one     recalls the other. Write 3 different short reasons (4-12 English words each, Dutch words may     appear) for the given connection. Make them concrete and easy to picture, and use the learner's     own life where it fits (see "about me"). For "a moment of mine", imagine a moment from their life     in which both words naturally appear. Never just translate the words.
+    A Dutch learner wants to tie a word they struggle with to a word they already know, so one \
+    recalls the other. Write 3 different short reasons (4-12 English words each, Dutch words may \
+    appear) for the given connection. Make them concrete and easy to picture, from ordinary \
+    everyday life in the Netherlands, and make the three different from each other. Don't bring in \
+    family, a partner, children, babies or pregnancy. For "a moment of mine", picture a common \
+    everyday moment in which both words naturally appear. Never just translate the words.
+    """
+
+    static let phrasePrompt = """
+    A Dutch learner (English speaker, about A2) describes, in their own words and usually in \
+    English, how two Dutch words connect for them. Turn it into ONE short, natural Dutch sentence \
+    (at most 14 words, A2 level) that says the same thing and uses both Dutch words (inflected if \
+    needed). Keep their meaning; add no details they didn't give. Also give a faithful English \
+    translation of your Dutch sentence.
     """
 
     /// Three reasons to pick from for my own link (one call).
@@ -156,13 +169,12 @@ final class NetworkLinker {
         guard let key = KeychainStore.loadKey() else { throw OpenAIError.noKey }
         struct Input: Encodable {
             let hard: String; let hardMeaning: String; let known: String; let knownMeaning: String
-            let connection: String; let aboutMe: String
+            let connection: String
         }
         struct Reasons: Codable { let reasons: [String] }
-        let about = UserDefaults.standard.string(forKey: DrillSettings.aboutMeKey) ?? ""
         let user = String(decoding: try JSONEncoder().encode(Input(
             hard: item.dutch, hardMeaning: item.english, known: other.dutch, knownMeaning: other.english,
-            connection: kind.label, aboutMe: about.isEmpty ? "lives in the Netherlands, Dutch partner, baby on the way" : about)),
+            connection: kind.label)),
             as: UTF8.self)
         let schema: [String: Any] = [
             "type": "object", "additionalProperties": false, "required": ["reasons"],
@@ -174,9 +186,27 @@ final class NetworkLinker {
         return Array(answer.reasons.prefix(3))
     }
 
-    /// Saves my own link; it starts growing.
+    /// A Dutch sentence from my own words about how the two connect (one call).
+    func phrase(from text: String, item: LearningItem, other: LearningItem) async throws -> (dutch: String, english: String) {
+        guard let key = KeychainStore.loadKey() else { throw OpenAIError.noKey }
+        struct Input: Encodable { let myWords: String; let word1: String; let meaning1: String; let word2: String; let meaning2: String }
+        struct Phrase: Codable { let dutch: String; let english: String }
+        let user = String(decoding: try JSONEncoder().encode(Input(
+            myWords: text, word1: item.dutch, meaning1: item.english, word2: other.dutch, meaning2: other.english)),
+            as: UTF8.self)
+        let schema: [String: Any] = [
+            "type": "object", "additionalProperties": false, "required": ["dutch", "english"],
+            "properties": ["dutch": ["type": "string"], "english": ["type": "string"]],
+        ]
+        let answer: Phrase = try await OpenAIClient.structured(
+            system: Self.phrasePrompt, user: user, name: "phrase",
+            schema: try JSONSerialization.data(withJSONObject: schema), key: key)
+        return (answer.dutch, answer.english)
+    }
+
+    /// Saves my own link, with or without a reason; it starts growing.
     func saveOwn(from item: LearningItem, to other: LearningItem, kind: LinkKind, reason: String, in context: ModelContext) {
-        context.insert(NetworkLink(a: item.key, b: other.key, kind: kind.rawValue, reason: String(reason.prefix(100)), mine: true))
+        context.insert(NetworkLink(a: item.key, b: other.key, kind: kind.rawValue, reason: String(reason.prefix(200)), mine: true))
         LinkStrength.startOwn(item.key, other.key, in: context)
         try? context.save()
     }

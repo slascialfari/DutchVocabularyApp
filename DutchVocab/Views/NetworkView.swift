@@ -18,7 +18,10 @@ struct NetworkView: View {
     @State private var showAll = ProcessInfo.processInfo.arguments.contains("-networkAll")
     @State private var selected: Int?
     @State private var cardExpanded = ProcessInfo.processInfo.arguments.contains("-networkExpanded")
-    @State private var showLinks = ProcessInfo.processInfo.arguments.contains("-networkLinks")
+    /// The open card's tab: links first, as they matter most.
+    @State private var cardTab: CardTab = ProcessInfo.processInfo.arguments.contains("-networkExplain") ? .explain : .links
+
+    enum CardTab: Hashable { case links, paths, explain }
     @State private var query = ""
     @FocusState private var searching: Bool
     @State private var pending: PendingWord?
@@ -78,7 +81,7 @@ struct NetworkView: View {
                     if let node {
                         select(node)
                     } else if selected != nil {
-                        withAnimation(.snappy) { cardExpanded = false; showLinks = false }
+                        withAnimation(.snappy) { cardExpanded = false }
                     }
                 }
 
@@ -121,7 +124,7 @@ struct NetworkView: View {
             let linked = Set((network.index[item.key].map { node in
                 network.linksOf[node].map { network.keys[network.links[$0].other(node)] } } ?? []))
             LinkItSheet(item: item, linked: linked, nearby: Self.nearby(item.key, in: network)) { partner in
-                withAnimation(.snappy) { cardExpanded = true; showLinks = true }
+                withAnimation(.snappy) { cardExpanded = true; cardTab = .links }
                 focusWhenReady = item.key
                 _ = partner
             }
@@ -339,7 +342,7 @@ struct NetworkView: View {
         let loose = network.isLoose(node) && item.isUserAdded
         return VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation(.snappy) { cardExpanded.toggle(); if !cardExpanded { showLinks = false } }
+                withAnimation(.snappy) { cardExpanded.toggle() }
             } label: {
                 HStack(alignment: .center, spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
@@ -379,7 +382,7 @@ struct NetworkView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("\(item.dutch), \(item.english), \(state.label)")
-            .accessibilityHint(cardExpanded ? "Shows less" : "Shows paths and links")
+            .accessibilityHint(cardExpanded ? "Shows less" : "Shows links, paths and an explanation")
 
             if state == .unseen || given[item.key] != nil {
                 quickRate(item, node: node)
@@ -389,41 +392,51 @@ struct NetworkView: View {
             }
 
             if cardExpanded {
-                if !focus.paths.isEmpty {
-                    paths(focus.paths, scene: scene)
+                // Three tabs so nothing piles up: links (what matters most), paths from words I
+                // know, and an explanation, asked for once and kept on the card.
+                Picker("Show", selection: $cardTab) {
+                    Text("Links · \(neighbours.count)").tag(CardTab.links)
+                    Text("Paths").tag(CardTab.paths)
+                    Text("Explain").tag(CardTab.explain)
                 }
-                if !neighbours.isEmpty {
-                    Button {
-                        withAnimation(.snappy) { showLinks.toggle() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Text("Linked to \(neighbours.count) words").font(.caption.weight(.semibold))
-                            Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
-                                .rotationEffect(.degrees(showLinks ? 180 : 0))
-                            Spacer()
-                        }
-                        .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                if showLinks {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(neighbours, id: \.self) { l in
-                                let link = network.links[l]
-                                let other = link.other(node)
-                                Button { select(other) } label: {
-                                    linkRow(link, state: scene.linkStates[l], other: other, scene: scene,
-                                            item: byKey[network.keys[other]])
+                .pickerStyle(.segmented)
+                Group {
+                    switch cardTab {
+                    case .links:
+                        if neighbours.isEmpty {
+                            Text("No links yet.").font(.subheadline).foregroundStyle(.secondary)
+                        } else {
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    ForEach(neighbours, id: \.self) { l in
+                                        let link = network.links[l]
+                                        let other = link.other(node)
+                                        Button { select(other) } label: {
+                                            linkRow(link, state: scene.linkStates[l], other: other, scene: scene,
+                                                    item: byKey[network.keys[other]])
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
                                 }
-                                .buttonStyle(.plain)
                             }
+                            .scrollBounceBehavior(.basedOnSize)
                         }
+                    case .paths:
+                        if focus.paths.isEmpty {
+                            Text("No path from words I know yet.")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        } else {
+                            paths(focus.paths, scene: scene)
+                        }
+                    case .explain:
+                        ScrollView {
+                            ExplainBox(item: item, inNetwork: true).id(item.key)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
                     }
-                    .frame(maxHeight: 200)
-                    .scrollBounceBehavior(.basedOnSize)
                 }
+                .frame(maxHeight: 230, alignment: .top)
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14)
@@ -553,7 +566,9 @@ struct NetworkView: View {
                     }
                     Text(state.label.lowercased()).font(.caption2).foregroundStyle(.tertiary)
                 }
-                Text(link.reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if !link.reason.isEmpty {
+                    Text(link.reason).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                }
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
@@ -590,9 +605,10 @@ struct NetworkView: View {
             pending = nil
             selected = node
             #if DEBUG
-            if ProcessInfo.processInfo.arguments.contains("-networkLinks") { return }
+            if ProcessInfo.processInfo.arguments.contains("-networkLinks")
+                || ProcessInfo.processInfo.arguments.contains("-networkExplain") { return }
             #endif
-            showLinks = false
+            cardTab = .links
         }
     }
 

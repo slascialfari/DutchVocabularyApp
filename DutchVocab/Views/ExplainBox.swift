@@ -5,6 +5,8 @@ import SwiftUI
 /// later it shows the explanation stored on the card straight away.
 struct ExplainBox: View {
     let item: LearningItem
+    /// The network card's Explain tab: dark colours, and a stored explanation shows without a tap.
+    var inNetwork = false
 
     @Environment(\.modelContext) private var context
     @State private var error: String?
@@ -15,14 +17,15 @@ struct ExplainBox: View {
         Group {
             if open, let explanation = item.explanation {
                 VStack(alignment: .leading, spacing: 8) {
-                    row("Literally", explanation.literal)
+                    if !explanation.literal.isEmpty { row("Literally", explanation.literal) }
                     row("Why", explanation.why)
                     if !explanation.contrast.isEmpty { row("Don't mix up", explanation.contrast) }
                     row("Remember", explanation.hook)
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentTint.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
+                .background(inNetwork ? Color(.tertiarySystemFill) : Color.accentTint.opacity(0.5),
+                            in: RoundedRectangle(cornerRadius: 14))
             } else if open, service.loading.contains(item.key) {
                 HStack(spacing: 10) {
                     ProgressView()
@@ -48,6 +51,7 @@ struct ExplainBox: View {
                 }
             }
         }
+        .onAppear { if inNetwork, item.explanation != nil { open = true } }
         #if DEBUG
         .task {
             // `-autoExplain`: tap "Explain this" automatically (Simulator screenshots).
@@ -60,7 +64,7 @@ struct ExplainBox: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title.uppercased())
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(Color.accentDeep)
+                .foregroundStyle(inNetwork ? Color.orange : Color.accentDeep)
             Text(LocalizedStringKey(text))
                 .font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)

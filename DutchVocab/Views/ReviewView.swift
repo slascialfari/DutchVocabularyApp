@@ -227,10 +227,6 @@ struct ReviewView: View {
                     if ExplainService.offers(item) {
                         ExplainBox(item: item).padding(.top, 6)
                     }
-                    // Not while a word-web exercise is waiting: it would give its answer away.
-                    if item.isTricky || item.wordWeb != nil, item.drill?.style != .web {
-                        WebBox(item: item).padding(.top, 2)
-                    }
                     if WordNetwork.shared.index[item.key] != nil || item.isUserAdded {
                         Button {
                             networkRequest = NetworkRequest(key: item.key)
