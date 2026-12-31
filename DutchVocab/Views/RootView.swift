@@ -35,6 +35,7 @@ struct RootView: View {
         .task {
             do {
                 try SeedImporter.importIfNeeded(into: context)
+                try SeedImporter.importFieldWordsIfNeeded(into: context)
                 FrequencyTable.rebaseIfNeeded(in: context)
                 #if DEBUG
                 // Simulator only: take the key from the launch environment (SIMCTL_CHILD_OPENAI_API_KEY).

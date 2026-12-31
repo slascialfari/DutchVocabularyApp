@@ -87,16 +87,16 @@ struct LinkItSheet: View {
             let args = ProcessInfo.processInfo.arguments
             if let i = args.firstIndex(of: "-linkItSearch"), i + 1 < args.count { query = args[i + 1] }
             if let i = args.firstIndex(of: "-linkItLookup"), i + 1 < args.count { lookUp(args[i + 1]) }
-            // Simulator only: `-linkItDemo` picks the first word and "same scene" (nothing is saved);
+            // Simulator only: `-linkItDemo` picks the first word and "Action with it" (nothing is saved);
             // `-linkItPhrase TEXT` then types my own words and makes the Dutch phrase.
             if args.contains("-linkItDemo"), let first = suggestions?.first {
                 try? await Task.sleep(for: .seconds(1.5))
                 pickPartner(first)
                 try? await Task.sleep(for: .seconds(1))
-                pickKind(.scene)
+                pickKind(.action)
                 if let i = args.firstIndex(of: "-linkItPhrase"), i + 1 < args.count {
                     ownText = args[i + 1]
-                    makePhrase(first, .scene)
+                    makePhrase(first, .action)
                 }
             }
             #endif
@@ -287,11 +287,11 @@ struct LinkItSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             step(2, "What connects them?")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                ForEach([LinkKind.moment, .scene, .together, .family, .close, .opposite], id: \.self) { kind in
+                ForEach([LinkKind.similar, .phrase, .action, .memory], id: \.self) { kind in
                     Button { pickKind(kind) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Image(systemName: Self.symbol(kind)).font(.title3)
-                            Text(kind.label.prefix(1).uppercased() + kind.label.dropFirst()).font(.subheadline.weight(.semibold))
+                            Text(Self.title(kind)).font(.subheadline.weight(.semibold))
                             Text(Self.example(kind)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         }
                         .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
@@ -563,25 +563,31 @@ struct LinkItSheet: View {
         dismiss()
     }
 
+    /// The three groups of the word field, or a memory of my own that fits none of them.
+    private static func title(_ kind: LinkKind) -> String {
+        switch kind {
+        case .similar, .opposite: "Describe with it"
+        case .phrase: "Phrase with it"
+        case .action: "Action with it"
+        case .memory: "A memory of mine"
+        }
+    }
+
     private static func symbol(_ kind: LinkKind) -> String {
         switch kind {
-        case .moment: "person.crop.circle.badge.clock"
-        case .scene: "theatermasks"
-        case .together: "text.bubble"
-        case .family: "tree"
-        case .close: "equal.circle"
-        case .opposite: "arrow.left.arrow.right"
+        case .similar, .opposite: "paintpalette"
+        case .phrase: "text.bubble"
+        case .action: "figure.walk"
+        case .memory: "person.crop.circle.badge.clock"
         }
     }
 
     private static func example(_ kind: LinkKind) -> String {
         switch kind {
-        case .moment: "Something from my own life"
-        case .scene: "Same place or situation"
-        case .together: "Said together in a phrase"
-        case .family: "Same root or word family"
-        case .close: "Means almost the same"
-        case .opposite: "The opposite or a contrast"
+        case .similar, .opposite: "Describes it, or the same quality (lang, groot)"
+        case .phrase: "Said together, or inside an expression"
+        case .action: "Something you do with it"
+        case .memory: "Something from my own life"
         }
     }
 }

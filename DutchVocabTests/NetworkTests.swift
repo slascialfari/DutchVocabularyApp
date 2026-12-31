@@ -15,19 +15,49 @@ struct NetworkTests {
         let network = try WordNetwork.decode(Data(sample.utf8))
         #expect(network.keys.count == 4)
         #expect(network.links.count == 2)
-        #expect(network.links[0].kind == .scene)
+        #expect(network.links[0].kind == .action)       // "scene" from before the word fields
+        #expect(network.links[1].kind == .phrase)       // "together"
         #expect(network.linksOf[0].count == 2)
         #expect(network.positions[3] == SIMD3(0, 0, 1))
     }
 
     @Test func linksAreGroupedByWhatTheWordDoes() {
-        #expect(LinkGroup(kind: .close, mine: false) == .describe)
-        #expect(LinkGroup(kind: .opposite, mine: false) == .describe)
-        #expect(LinkGroup(kind: .family, mine: false) == .phrases)
-        #expect(LinkGroup(kind: .together, mine: false) == .phrases)
-        #expect(LinkGroup(kind: .scene, mine: false) == .actions)
-        #expect(LinkGroup(kind: .scene, mine: true) == .mine)
-        #expect(LinkGroup(kind: .moment, mine: false) == .mine)
+        #expect(LinkKind.similar.group == .describe)
+        #expect(LinkKind.opposite.group == .describe)
+        #expect(LinkKind.phrase.group == .phrases)
+        #expect(LinkKind.action.group == .actions)
+        #expect(LinkKind.memory.group == .memory)
+        // My own link keeps the group I gave it.
+        let mine = WordNetwork.Link(a: 0, b: 1, kind: .action, reason: "", mine: true)
+        #expect(mine.group == .actions)
+    }
+
+    @Test func oldStoredKindsMapToTheNewOnes() {
+        #expect(LinkKind(stored: "close") == .similar)
+        #expect(LinkKind(stored: "opposite") == .opposite)
+        #expect(LinkKind(stored: "family") == .phrase)
+        #expect(LinkKind(stored: "together") == .phrase)
+        #expect(LinkKind(stored: "scene") == .action)
+        #expect(LinkKind(stored: "moment") == .memory)
+        #expect(LinkKind(stored: "action") == .action)
+        #expect(LinkKind(stored: "nonsense") == nil)
+    }
+
+    @Test func readsWordLabels() throws {
+        let json = """
+        {"version":2,
+         "nodes":[["hoog",0,0,0,"adjective",0,"height",1,"describing things"],["laag",1,0,0,"adjective",0,"height",-1,"describing things"],
+                  ["mooi",0,1,0,"adjective",1,"looks",1,"describing things"]],
+         "links":[["hoog","laag","opposite","opposite ends of height"]]}
+        """
+        let network = try WordNetwork.decode(Data(json.utf8))
+        #expect(network.labels[0].scale == "height" && network.labels[0].pole == 1)
+        #expect(network.labels[1].pole == -1)
+        #expect(network.labels[2].polarity == 1)
+        #expect(network.links[0].kind == .opposite)
+        // Words added after the build get empty labels.
+        let merged = network.merged(extras: [.init(key: "de fiets")], links: [])
+        #expect(merged.labels.count == 4 && merged.labels[3].scale.isEmpty)
     }
 
     @Test func aFocusWordTakesTheGroupOfItsLink() {
@@ -35,16 +65,16 @@ struct NetworkTests {
         let network = WordNetwork(
             keys: ["het huis", "de tuin", "de sleutel", "de maan"],
             positions: Array(repeating: .zero, count: 4),
-            links: [.init(a: 0, b: 1, kind: .scene, reason: ""),
-                    .init(a: 0, b: 2, kind: .together, reason: ""),
-                    .init(a: 2, b: 0, kind: .close, reason: "", mine: true),
+            links: [.init(a: 0, b: 1, kind: .action, reason: ""),
+                    .init(a: 0, b: 2, kind: .phrase, reason: ""),
+                    .init(a: 2, b: 0, kind: .memory, reason: "", mine: true),
                     .init(a: 2, b: 3, kind: .opposite, reason: "")])
         let focus = WordNetwork.Focus(node: 0, members: [0, 1, 2, 3], pathLinks: [], paths: [],
                                       hops: [0: 0, 1: 1, 2: 1, 3: 2], via: [3: 2])
         #expect(network.group(of: 0, in: focus) == nil)
         #expect(network.group(of: 1, in: focus) == .actions)
-        #expect(network.group(of: 2, in: focus) == .mine)      // my link wins over "together"
-        #expect(network.group(of: 3, in: focus) == .mine)      // reached through sleutel
+        #expect(network.group(of: 2, in: focus) == .memory)    // my link wins over the phrase link
+        #expect(network.group(of: 3, in: focus) == .memory)    // reached through sleutel
     }
 
     @Test func linkTakesTheWeakerWord() {
@@ -97,9 +127,9 @@ struct NetworkTests {
         let network = try WordNetwork.decode(Data(chain.utf8))
         let merged = network.merged(
             extras: [.init(key: "de kassa"), .init(key: "het nachtje"), .init(key: "het huis")],
-            links: [.init(a: "de kassa", b: "het huis", kind: .scene, reason: "x"),
-                    .init(a: "de kassa", b: "de tuin", kind: .scene, reason: "y"),
-                    .init(a: "de kassa", b: "het huis", kind: .close, reason: "duplicate")])
+            links: [.init(a: "de kassa", b: "het huis", kind: .action, reason: "x"),
+                    .init(a: "de kassa", b: "de tuin", kind: .action, reason: "y"),
+                    .init(a: "de kassa", b: "het huis", kind: .similar, reason: "duplicate")])
         #expect(merged.keys.count == 6)                     // het huis was already there
         let kassa = try #require(merged.index["de kassa"])
         let nachtje = try #require(merged.index["het nachtje"])

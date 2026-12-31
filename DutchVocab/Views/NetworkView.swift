@@ -48,7 +48,7 @@ struct NetworkView: View {
             extras: items.filter(\.isUserAdded).map { WordNetwork.Extra(key: $0.key) },
             // My own links first: when the AI also linked the same two words, mine is the one kept.
             links: extraLinks.sorted { $0.mine && !$1.mine }.map {
-                WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(rawValue: $0.kind) ?? .close, reason: $0.reason,
+                WordNetwork.ExtraLink(a: $0.a, b: $0.b, kind: LinkKind(stored: $0.kind) ?? .similar, reason: $0.reason,
                                       mine: $0.mine)
             })
     }
@@ -1300,7 +1300,7 @@ extension LinkGroup {
         case .describe: Color(red: 0x60 / 255, green: 0xA5 / 255, blue: 0xFA / 255)   // blue
         case .phrases: Color(red: 0xFB / 255, green: 0xBF / 255, blue: 0x24 / 255)    // amber
         case .actions: Color(red: 0x34 / 255, green: 0xD3 / 255, blue: 0x99 / 255)    // green
-        case .mine: Color(red: 0xF4 / 255, green: 0x72 / 255, blue: 0xB6 / 255)       // pink
+        case .memory: Color(red: 0xF4 / 255, green: 0x72 / 255, blue: 0xB6 / 255)     // pink
         }
     }
 }

@@ -28,6 +28,21 @@ struct SeedAndCheckTests {
     ]}
     """
 
+    @Test func fieldWordsJoinOnceAfterTheCoreList() throws {
+        let context = try makeContext()
+        try SeedImporter.importSeed(Data(seed.utf8), into: context)
+        let fieldWords = """
+        {"version":1,"words":[{"dutch":"kort","english":"short","cefr":"A1","rank":629},
+                              {"dutch":"de zin","english":"already a core card","cefr":"A1","rank":600},
+                              {"dutch":"de fiets","english":"bike","cefr":"A1","rank":1410}]}
+        """
+        #expect(try SeedImporter.importFieldWords(Data(fieldWords.utf8), into: context) == 2)
+        #expect(try SeedImporter.importFieldWords(Data(fieldWords.utf8), into: context) == 0)   // never twice
+        let items = try context.fetch(FetchDescriptor<LearningItem>(sortBy: [SortDescriptor(\.checkOrder)]))
+        #expect(items.suffix(2).map(\.dutch) == ["kort", "de fiets"])
+        #expect(items.suffix(2).allSatisfy { $0.status == .unseen && !$0.isUserAdded })
+    }
+
     @Test func importsCardsAndExpressionsInCheckOrder() throws {
         let context = try makeContext()
         let count = try SeedImporter.importSeed(Data(seed.utf8), into: context)

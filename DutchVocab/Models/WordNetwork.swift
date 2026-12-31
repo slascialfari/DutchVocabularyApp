@@ -1,40 +1,56 @@
 import Foundation
 
-/// Why two words are linked in the network.
+/// Why two words are linked in the network: what the other word does for this one.
 enum LinkKind: String, CaseIterable, Sendable {
-    case family, together, scene, close, opposite
-    /// My own reason, from a moment in my life (Link it only).
-    case moment
+    /// Describe with it: about the same quality, or describes it (lang, hoog; het huis, groot).
+    case similar
+    /// Describe with it: the other end (lang, kort).
+    case opposite
+    /// Phrases with it: an expression or compound it is in (lang, lang geleden).
+    case phrase
+    /// Actions with it: a verb from the same situations (de fiets, fietsen).
+    case action
+    /// A memory of mine: my own link that isn't any of the above (Link it only).
+    case memory
 
-    /// The kinds the AI may pick; `moment` is only mine.
-    static let aiKinds: [LinkKind] = [.family, .together, .scene, .close, .opposite]
+    /// The kinds the AI may pick; `memory` is only mine.
+    static let aiKinds: [LinkKind] = [.similar, .opposite, .phrase, .action]
+
+    /// Reads a stored kind, including those from before the word fields (28–31 Dec).
+    init?(stored raw: String) {
+        switch raw {
+        case "close": self = .similar
+        case "family", "together": self = .phrase
+        case "scene": self = .action
+        case "moment": self = .memory
+        default: self.init(rawValue: raw)
+        }
+    }
+
+    var group: LinkGroup {
+        switch self {
+        case .similar, .opposite: .describe
+        case .phrase: .phrases
+        case .action: .actions
+        case .memory: .memory
+        }
+    }
 
     var label: String {
         switch self {
-        case .family: "family"
-        case .together: "said together"
-        case .scene: "same scene"
-        case .close: "close in meaning"
+        case .similar: "similar"
         case .opposite: "opposite"
-        case .moment: "a moment of mine"
+        case .phrase: "phrase"
+        case .action: "action"
+        case .memory: "a memory of mine"
         }
     }
 }
 
 /// The job a linked word does for the word in focus; links are coloured by it.
-/// Describe: words that do the same job (close in meaning, opposites). Phrases: what it is said in
-/// (its family, words said with it). Actions: what happens in the same scene. Mine: links I made.
+/// Whether I made a link is separate (a marker), not a group.
 enum LinkGroup: Int, CaseIterable, Comparable, Sendable {
-    case describe, phrases, actions, mine
-
-    init(kind: LinkKind, mine: Bool) {
-        if mine || kind == .moment { self = .mine; return }
-        switch kind {
-        case .close, .opposite: self = .describe
-        case .family, .together: self = .phrases
-        case .scene, .moment: self = .actions
-        }
-    }
+    case describe, phrases, actions, memory
 
     static func < (a: LinkGroup, b: LinkGroup) -> Bool { a.rawValue < b.rawValue }
 
@@ -43,7 +59,7 @@ enum LinkGroup: Int, CaseIterable, Comparable, Sendable {
         case .describe: "Describe with it"
         case .phrases: "Phrases with it"
         case .actions: "Actions with it"
-        case .mine: "My links"
+        case .memory: "Memories"
         }
     }
 
@@ -52,9 +68,22 @@ enum LinkGroup: Int, CaseIterable, Comparable, Sendable {
         case .describe: "Describe"
         case .phrases: "Phrases"
         case .actions: "Actions"
-        case .mine: "Mine"
+        case .memory: "Memory"
         }
     }
+}
+
+/// What the rescan says about a word, for arranging the network (N9): its type, the feeling it
+/// carries, the scale an adjective sits on and its end of it, and its meaning group.
+struct WordLabels: Sendable, Hashable {
+    var type = "other"
+    /// -1 negative, 0 neutral, 1 positive.
+    var polarity = 0
+    /// "height" for hoog and laag; empty when the word is on no scale.
+    var scale = ""
+    /// 1 the "more" end (hoog), -1 the "less" end (laag), 0 between or none.
+    var pole = 0
+    var theme = ""
 }
 
 /// How strong a link is right now. For now it follows the weaker of its two words
@@ -98,13 +127,15 @@ struct WordNetwork: Sendable {
         var mine = false
 
         func other(_ node: Int) -> Int { node == a ? b : a }
-        var group: LinkGroup { LinkGroup(kind: kind, mine: mine) }
+        var group: LinkGroup { kind.group }
     }
 
     let keys: [String]
     /// Positions inside a unit sphere (95% of words within radius 1).
     let positions: [SIMD3<Float>]
     let links: [Link]
+    /// One per key (defaults for words added after the build).
+    let labels: [WordLabels]
     let index: [String: Int]
     /// Link indices touching each node.
     let linksOf: [[Int]]
@@ -116,10 +147,11 @@ struct WordNetwork: Sendable {
         return network
     }()
 
-    init(keys: [String], positions: [SIMD3<Float>], links: [Link]) {
+    init(keys: [String], positions: [SIMD3<Float>], links: [Link], labels: [WordLabels] = []) {
         self.keys = keys
         self.positions = positions
         self.links = links
+        self.labels = keys.indices.map { $0 < labels.count ? labels[$0] : WordLabels() }
         index = Dictionary(keys.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         var linksOf = [[Int]](repeating: [], count: keys.count)
         for (i, link) in links.enumerated() {
@@ -129,27 +161,37 @@ struct WordNetwork: Sendable {
         self.linksOf = linksOf
     }
 
-    /// `{"nodes": [[key, x, y, z], …], "links": [[keyA, keyB, kind, reason], …]}`
+    /// `{"nodes": [[key, x, y, z, type, polarity, scale, pole, theme], …], "links": [[keyA, keyB, kind, reason], …]}`
+    /// (version 1 nodes have only key and position).
     static func decode(_ data: Data) throws -> WordNetwork {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let nodes = json["nodes"] as? [[Any]], let rawLinks = json["links"] as? [[String]] else {
             throw CocoaError(.coderReadCorrupt)
         }
-        var keys: [String] = [], positions: [SIMD3<Float>] = []
+        var keys: [String] = [], positions: [SIMD3<Float>] = [], labels: [WordLabels] = []
         for node in nodes {
-            guard node.count == 4, let key = node[0] as? String,
+            guard node.count >= 4, let key = node[0] as? String,
                   let x = (node[1] as? NSNumber)?.floatValue, let y = (node[2] as? NSNumber)?.floatValue,
                   let z = (node[3] as? NSNumber)?.floatValue else { continue }
             keys.append(key)
             positions.append(SIMD3(x, y, z))
+            var label = WordLabels()
+            if node.count >= 9 {
+                label.type = node[4] as? String ?? "other"
+                label.polarity = (node[5] as? NSNumber)?.intValue ?? 0
+                label.scale = node[6] as? String ?? ""
+                label.pole = (node[7] as? NSNumber)?.intValue ?? 0
+                label.theme = node[8] as? String ?? ""
+            }
+            labels.append(label)
         }
         let index = Dictionary(keys.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
         let links = rawLinks.compactMap { row -> Link? in
             guard row.count == 4, let a = index[row[0]], let b = index[row[1]], a != b,
-                  let kind = LinkKind(rawValue: row[2]) else { return nil }
+                  let kind = LinkKind(stored: row[2]) else { return nil }
             return Link(a: a, b: b, kind: kind, reason: row[3])
         }
-        return WordNetwork(keys: keys, positions: positions, links: links)
+        return WordNetwork(keys: keys, positions: positions, links: links, labels: labels)
     }
 
     // MARK: Words added after the build
@@ -204,7 +246,7 @@ struct WordNetwork: Sendable {
         for i in base..<keys.count where !placed.contains(i) {
             positions[i] = Self.direction(keys[i]) * 1.3
         }
-        return WordNetwork(keys: keys, positions: positions, links: links)
+        return WordNetwork(keys: keys, positions: positions, links: links, labels: self.labels)
     }
 
     /// Words added after the build with no links yet.
@@ -263,10 +305,8 @@ struct WordNetwork: Sendable {
     func group(of member: Int, in focus: Focus) -> LinkGroup? {
         let near = focus.via[member] ?? member
         guard near != focus.node else { return nil }
-        let groups = linksOf[focus.node].map { links[$0] }
-            .filter { $0.other(focus.node) == near }
-            .map(\.group)
-        return groups.contains(.mine) ? .mine : groups.min()
+        let between = linksOf[focus.node].map { links[$0] }.filter { $0.other(focus.node) == near }
+        return (between.first(where: \.mine) ?? between.min { $0.group < $1.group })?.group
     }
 
     /// Shortest paths (fewest links) from known words to `node`, passing only through words I've seen.

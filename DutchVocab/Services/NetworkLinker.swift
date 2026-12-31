@@ -24,10 +24,10 @@ final class NetworkLinker {
     static let prompt = """
     You connect Dutch words in a learner's memory network (English speaker, about A2, lives in the \
     Netherlands). Given a NEW word and CANDIDATE words already in \
-    the network, choose the 3 to 6 candidates a brain would most naturally connect it to, and say how:
-    family: same root or word family (huis, thuis, huisje); together: said together in a common \
-    phrase (koffie, zetten); scene: same everyday situation (kassa, bon, pinnen); close: close in \
-    meaning or a synonym; opposite: opposite or contrast.
+    the network, choose the 3 to 6 candidates that belong in its word field, and say how:
+    similar: describes it or is about the same quality (het huis: groot; lang: hoog); opposite: the \
+    other end (lang: kort); phrase: an expression or compound it is in, or said together with it \
+    (koffie: koffie zetten); action: a verb from the same everyday situations (de kassa: pinnen).
     reason: 3-8 English words a learner would find memorable ("you pay at the kassa").
     Only use candidates from the list, exactly as written.
     """
@@ -101,9 +101,9 @@ final class NetworkLinker {
             system: Self.prompt, user: user, name: "links",
             schema: try JSONSerialization.data(withJSONObject: Self.schema(candidates)), key: key)
 
-        var chosen = answer.links.filter { candidates.contains($0.to) && LinkKind(rawValue: $0.kind) != nil }
+        var chosen = answer.links.filter { candidates.contains($0.to) && LinkKind(stored: $0.kind) != nil }
         if chosen.isEmpty, let first = candidates.first {
-            chosen = [Choice(to: first, kind: LinkKind.close.rawValue, reason: "close in meaning")]
+            chosen = [Choice(to: first, kind: LinkKind.similar.rawValue, reason: "close in meaning")]
         }
         var linked = Set<String>()
         for choice in chosen.prefix(6) where linked.insert(choice.to).inserted {
@@ -152,7 +152,7 @@ final class NetworkLinker {
     recalls the other. Write 3 different short reasons (4-12 English words each, Dutch words may \
     appear) for the given connection. Make them concrete and easy to picture, from ordinary \
     everyday life in the Netherlands, and make the three different from each other. Don't bring in \
-    family, a partner, children, babies or pregnancy. For "a moment of mine", picture a common \
+    family, a partner, children, babies or pregnancy. For "a memory of mine", picture a common \
     everyday moment in which both words naturally appear. Never just translate the words.
     """
 
