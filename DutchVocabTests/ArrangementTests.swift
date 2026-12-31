@@ -2,62 +2,71 @@ import simd
 import Testing
 @testable import DutchVocab
 
-struct ArrangementTests {
-    /// hoog and laag on the height scale, blij positive, ziek negative, de fiets a neutral noun.
-    private func sample() -> WordNetwork {
-        let keys = ["hoog", "laag", "blij", "ziek", "de fiets"]
+struct FocusLayoutTests {
+    /// lang with kort (opposite, describe), groot (similar, describe, positive), hoe lang (phrase)
+    /// and duren (action); kort is known, duren not seen.
+    private func sample() -> (WordNetwork, WordNetwork.Focus, [MapState]) {
+        let keys = ["lang", "kort", "groot", "hoe lang", "duren"]
         let labels = [
-            WordLabels(type: "adjective", polarity: 0, scale: "height", pole: 1, theme: ""),
-            WordLabels(type: "adjective", polarity: 0, scale: "height", pole: -1, theme: ""),
-            WordLabels(type: "adjective", polarity: 1, scale: "mood", pole: 1, theme: ""),
-            WordLabels(type: "adjective", polarity: -1, scale: "health", pole: -1, theme: ""),
-            WordLabels(type: "noun", polarity: 0, scale: "", pole: 0, theme: ""),
+            WordLabels(type: "adjective", polarity: 0, scale: "length", pole: 1, theme: ""),
+            WordLabels(type: "adjective", polarity: 0, scale: "length", pole: -1, theme: ""),
+            WordLabels(type: "adjective", polarity: 1, scale: "size", pole: 1, theme: ""),
+            WordLabels(type: "expression", polarity: 0, scale: "", pole: 0, theme: ""),
+            WordLabels(type: "verb", polarity: -1, scale: "", pole: 0, theme: ""),
         ]
-        let positions = keys.indices.map { SIMD3<Float>(Float($0) * 0.1, 0.2, 0) }
+        let positions = keys.indices.map { SIMD3<Float>(Float($0) * 0.1, Float($0) * 0.05, 0) }
         let links = [WordNetwork.Link(a: 0, b: 1, kind: .opposite, reason: ""),
-                     WordNetwork.Link(a: 0, b: 4, kind: .similar, reason: ""),
-                     WordNetwork.Link(a: 0, b: 2, kind: .similar, reason: "")]
-        return WordNetwork(keys: keys, positions: positions, links: links, labels: labels)
+                     WordNetwork.Link(a: 0, b: 2, kind: .similar, reason: ""),
+                     WordNetwork.Link(a: 0, b: 3, kind: .phrase, reason: ""),
+                     WordNetwork.Link(a: 0, b: 4, kind: .action, reason: "")]
+        let network = WordNetwork(keys: keys, positions: positions, links: links, labels: labels)
+        let states: [MapState] = [.notKnown, .known, .notKnown, .notKnown, .unseen]
+        return (network, network.focus(on: 0, states: states), states)
     }
 
-    @Test func meaningKeepsTheBuiltLayout() {
-        let network = sample()
-        let layout = ArrangedLayout.make(network, .meaning)
-        #expect(layout.positions == network.positions)
-        #expect(layout.covered.allSatisfy { $0 })
-        #expect(layout.showLinks.allSatisfy { $0 })
+    private func layout(_ arrangement: Arrangement) -> FocusLayout {
+        let (network, focus, states) = sample()
+        return FocusLayout.make(network, focus: focus, states: states, positions: network.positions,
+                                arrangement: arrangement, base: 0)
     }
 
-    @Test func oppositesPutTheEndsOfAScaleApartOnOneLine() {
-        let layout = ArrangedLayout.make(sample(), .opposites)
-        let hoog = layout.positions[0], laag = layout.positions[1]
-        #expect(abs(hoog.y - laag.y) < 0.05)
-        #expect(hoog.x - laag.x > 0.7)
-        #expect(layout.covered == [true, true, true, true, false])
-        // Only the link along the height scale is drawn.
-        #expect(layout.showLinks == [true, false, false])
-        #expect(layout.guides.contains { $0.text == "height" })
-        #expect(layout.guides.contains { $0.text == "hoog" && $0.word })
+    @Test func eachGroupGetsItsOwnFaceTheFirstFacingMe() {
+        let l = layout(.meaning)
+        #expect(l.faces.map(\.group) == [.describe, .phrases, .actions])
+        #expect(l.faceOf[1] == 0 && l.faceOf[2] == 0 && l.faceOf[3] == 1 && l.faceOf[4] == 2)
+        #expect(l.visibility(face: 0, yaw: 0) == 1)
+        #expect(l.visibility(face: 1, yaw: 0) == 0)          // turned away
+        // Turning to the phrases face shows it square on and hides describe.
+        let yaw = l.yaw(showing: 1, near: 0)
+        #expect(l.visibility(face: 1, yaw: yaw) == 1 && l.visibility(face: 0, yaw: yaw) == 0)
+        #expect(l.front(yaw: yaw) == 1)
+        #expect(l.captions.contains { $0.title && $0.text == "Describe with it" && $0.face == 0 })
     }
 
-    @Test func feelingSplitsNegativeFromPositive() {
-        let layout = ArrangedLayout.make(sample(), .feeling)
-        #expect(layout.positions[2].x > 0.4)       // blij
-        #expect(layout.positions[3].x < -0.4)      // ziek
-        #expect(layout.covered == [false, false, true, true, false])
-        #expect(layout.showLinks.allSatisfy { !$0 })
+    @Test func knownWordsSitNearerThanNewOnes() {
+        let l = layout(.meaning)
+        // Describe faces +z at base 0: kort (known) is in front of groot (learning).
+        #expect(l.positions[1]!.z > l.positions[2]!.z)
+        #expect(l.positions[0] == .zero)
     }
 
-    @Test func wordTypeGroupsNounsApartFromDescribingWords() {
-        let layout = ArrangedLayout.make(sample(), .type)
-        let adjective = layout.positions[0], noun = layout.positions[4]
-        #expect(simd_distance(adjective, noun) > 0.5)
-        #expect(simd_distance(layout.positions[0], layout.positions[1]) < 0.3)
-        #expect(layout.guides.contains { $0.text.hasPrefix("Nouns") })
+    @Test func oppositesGoLeftSimilarRight() {
+        let l = layout(.opposites)
+        #expect(l.positions[1]!.x < -0.3)     // kort
+        #expect(l.positions[2]!.x > 0.3)      // groot
+        #expect(l.captions.contains { $0.text == "Opposite" })
+    }
+
+    @Test func feelingAndTypeSortTheFace() {
+        let feeling = layout(.feeling)
+        #expect(feeling.positions[2]!.x > 0.3)               // groot is positive
+        let type = layout(.type)
+        #expect(type.captions.contains { $0.text == "Describing words" })
     }
 }
 
 struct WordFieldTests {
+
     @Test func cleanedDropsTheWordItselfRepeatsAndEmptyContexts() {
         let e = { (d: String) in WordField.Entry(dutch: d, english: "") }
         let raw = WordField(contexts: [

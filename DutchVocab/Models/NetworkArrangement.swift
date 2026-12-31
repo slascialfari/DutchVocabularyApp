@@ -1,8 +1,7 @@
 import Foundation
 
-/// N9: what pulls the words together in the network. Meaning is the built layout (links);
-/// the others place every word by its labels, keeping words of similar meaning near each other
-/// where they can. Words a view doesn't cover fade.
+/// N9: how a focused word's linked words are sorted on each face of its prism. Meaning keeps the
+/// directions they had; the others sort them by their labels.
 enum Arrangement: String, CaseIterable, Sendable {
     case meaning, opposites, feeling, type
 
@@ -34,155 +33,212 @@ enum Arrangement: String, CaseIterable, Sendable {
         }
     }
 
-    /// One line for the legend.
+    /// One line under the menu.
     var blurb: String {
         switch self {
-        case .meaning: "Linked words pull together."
-        case .opposites: "Each line is a scale: its two ends pull apart."
-        case .feeling: "Negative words on the left, positive on the right."
-        case .type: "Words grouped by what kind of word they are."
+        case .meaning: "Around the word, the way they sit in the network."
+        case .opposites: "Opposites on the left, similar words on the right."
+        case .feeling: "Negative left, neutral in the middle, positive right."
+        case .type: "A row for each kind of word."
         }
     }
 }
 
-/// Where every word sits in one arrangement, which words it covers, its captions, and which
-/// links it draws when nothing is focused.
-struct ArrangedLayout: Sendable {
-    struct Guide: Sendable, Hashable {
+/// A focused word's words in 3D: one face per link group (Describe, Phrases, Actions, Memories)
+/// around the word like the sides of a prism, the first facing me; turning brings the next one
+/// round. On a face, words I know well sit nearer me and new ones further back.
+struct FocusLayout: Sendable, Equatable {
+    struct Face: Sendable, Equatable {
+        let group: LinkGroup
+        /// Around the vertical axis: the face looks along (sin, 0, cos) of this.
+        let angle: Double
+    }
+
+    struct Caption: Sendable, Equatable {
         let text: String
-        let position: SIMD3<Float>
-        /// A heading (Negative, Positive) rather than a group's name.
-        var heading = false
-        /// A word's own name (the ends of a scale), drawn brighter.
-        var word = false
+        let face: Int
+        /// Relative to the focused word.
+        let position: SIMD3<Double>
+        var title = false
     }
 
-    let positions: [SIMD3<Float>]
-    let covered: [Bool]
-    let guides: [Guide]
-    let showLinks: [Bool]
+    /// Each word of the focus, relative to the focused word.
+    let positions: [Int: SIMD3<Double>]
+    let faces: [Face]
+    /// The face each word is on (the focused word is on none).
+    let faceOf: [Int: Int]
+    let captions: [Caption]
 
-    static func make(_ network: WordNetwork, _ arrangement: Arrangement) -> ArrangedLayout {
-        switch arrangement {
-        case .meaning:
-            return ArrangedLayout(positions: network.positions, covered: network.keys.map { _ in true }, guides: [],
-                                  showLinks: network.links.map { _ in true })
-        case .opposites: return opposites(network)
-        case .feeling: return feeling(network)
-        case .type: return type(network)
+    static let empty = FocusLayout(positions: [:], faces: [], faceOf: [:], captions: [])
+
+    /// How much of a face shows with the camera turned to `yaw`: 1 facing me, 0 from side-on.
+    func visibility(face: Int, yaw: Double) -> Double {
+        guard faces.count > 1, faces.indices.contains(face) else { return 1 }
+        return min(1, max(0, (cos(faces[face].angle + yaw) - 0.3) / 0.55))
+    }
+
+    func visibility(node: Int, yaw: Double) -> Double {
+        guard let face = faceOf[node] else { return 1 }
+        return visibility(face: face, yaw: yaw)
+    }
+
+    /// The camera turn that shows `face` square on, nearest to `yaw`.
+    func yaw(showing face: Int, near yaw: Double) -> Double {
+        let target = -faces[face].angle
+        return target + 2 * .pi * ((yaw - target) / (2 * .pi)).rounded()
+    }
+
+    /// The face most turned towards me.
+    func front(yaw: Double) -> Int? {
+        faces.indices.max { cos(faces[$0].angle + yaw) < cos(faces[$1].angle + yaw) }
+    }
+
+    /// `base`: the angle of the first face, so it faces the camera as it is now (-yaw).
+    static func make(_ network: WordNetwork, focus: WordNetwork.Focus, states: [MapState],
+                     positions: [SIMD3<Float>], arrangement: Arrangement, base: Double) -> FocusLayout {
+        let node = focus.node
+        var byGroup: [LinkGroup: [Int]] = [:]
+        for (i, hop) in focus.hops where hop == 1 {
+            byGroup[network.group(of: i, in: focus) ?? .describe, default: []].append(i)
         }
-    }
+        let groups = LinkGroup.allCases.filter { byGroup[$0] != nil }
+        let faces = groups.enumerated().map { k, group in
+            Face(group: group, angle: base + 2 * .pi * Double(k) / Double(max(groups.count, 1)))
+        }
+        let offset = groups.count > 1 ? 0.25 : 0
 
-    /// A small fixed offset per word, so words in the same spot don't sit exactly on top of each other.
-    private static func jitter(_ key: String, _ amount: Float) -> SIMD3<Float> {
-        WordNetwork.direction(key) * amount
-    }
-
-    // MARK: Opposites
-
-    /// Scales in two columns, biggest first; on each, the "less" end left, the "more" end right.
-    private static func opposites(_ network: WordNetwork) -> ArrangedLayout {
-        let labels = network.labels
-        var members: [String: [Int]] = [:]
-        for i in network.keys.indices where !labels[i].scale.isEmpty { members[labels[i].scale, default: []].append(i) }
-        let scales = members.keys.sorted { (members[$0]!.count, $1) > (members[$1]!.count, $0) }
-        let rows = max(1, (scales.count + 1) / 2)
-        let spacing: Float = rows > 1 ? min(0.2, 2.3 / Float(rows - 1)) : 0
-        var positions = faded(network)
-        var covered = network.keys.map { _ in false }
-        var guides: [Guide] = [], ends: [Guide] = []
-        for (s, scale) in scales.enumerated() {
-            let column: Float = s % 2 == 0 ? -0.62 : 0.62
-            let y = Float(rows - 1) / 2 * spacing - Float(s / 2) * spacing
-            guides.append(Guide(text: scale, position: SIMD3(column, y + 0.06, 0)))
-            // Each end fills outward from near the middle, in meaning order so close words sit together.
-            let byPole = Dictionary(grouping: members[scale]!, by: { labels[$0].pole })
-            for (pole, words) in byPole {
-                // The most common word sits at the very end and is named there (hoog, laag).
-                let sorted = words.sorted()
-                if pole != 0, let first = sorted.first {
-                    ends.append(Guide(text: network.keys[first], position: SIMD3(column + Float(pole) * 0.46, y + 0.06, 0),
-                                      word: true))
-                }
-                for (k, i) in sorted.enumerated() {
-                    let step: Float = min(0.09, 0.36 / Float(max(1, sorted.count - 1)))
-                    let x: Float = pole == 0
-                        ? (Float(k) - Float(sorted.count - 1) / 2) * min(0.06, 0.2 / Float(max(1, sorted.count)))
-                        : Float(pole) * (0.46 - Float(k) * step)
-                    positions[i] = SIMD3(column + x, y, 0) + jitter(network.keys[i], 0.012)
-                    covered[i] = true
-                }
+        func depth(_ i: Int) -> Double {
+            switch states[i] {
+            case .solid, .known, .likely: 0.2
+            case .fading, .notKnown: 0
+            case .unseen: -0.25
             }
         }
-        // Only links along a scale: across scales they'd cut through the chart.
-        let showLinks = network.links.map {
-            covered[$0.a] && covered[$0.b] && $0.group == .describe && labels[$0.a].scale == labels[$0.b].scale
+        func point(_ face: Int, _ u: Double, _ v: Double, _ d: Double) -> SIMD3<Double> {
+            let a = faces[face].angle
+            return SIMD3(sin(a), 0, cos(a)) * (offset + d) + SIMD3(cos(a), 0, -sin(a)) * u + SIMD3(0, v, 0)
         }
-        return ArrangedLayout(positions: positions, covered: covered, guides: ends + guides, showLinks: showLinks)
+
+        var result: [Int: SIMD3<Double>] = [node: .zero]
+        var faceOf: [Int: Int] = [:]
+        var uv: [Int: SIMD2<Double>] = [:]
+        var captions: [Caption] = []
+        for (f, group) in groups.enumerated() {
+            let members = byGroup[group]!.sorted()
+            captions.append(Caption(text: group.label, face: f, position: point(f, 0, 0.9, 0), title: true))
+            let placed = place(members, network: network, focus: node, positions: positions,
+                               arrangement: arrangement, describing: group == .describe)
+            for (i, spot) in placed.spots {
+                uv[i] = spot
+                faceOf[i] = f
+                result[i] = point(f, spot.x, spot.y, depth(i))
+            }
+            for caption in placed.captions {
+                captions.append(Caption(text: caption.text, face: f, position: point(f, caption.at.x, caption.at.y, 0)))
+            }
+        }
+        // Further words on a path: on the face of the linked word they lead through, further out.
+        var used: [Int: Int] = [:]
+        for (i, hop) in focus.hops.sorted(by: { ($0.value, $0.key) < ($1.value, $1.key) }) where hop >= 2 {
+            guard let through = focus.via[i], let face = faceOf[through], let spot = uv[through] else { continue }
+            let n = used[through * 16 + hop, default: 0]
+            used[through * 16 + hop] = n + 1
+            let angle = atan2(spot.y, spot.x) + Double(n) * 0.28 * (n % 2 == 0 ? 1 : -1)
+            let radius = (spot * spot).sum().squareRoot() + 0.3 * Double(hop - 1)
+            faceOf[i] = face
+            result[i] = point(face, cos(angle) * radius, sin(angle) * radius, depth(i))
+        }
+        return FocusLayout(positions: result, faces: faces, faceOf: faceOf, captions: captions)
     }
 
-    // MARK: Positive ↔ negative
-
-    /// Negative left, positive right, neutral faded in the middle; within a column the meaning layout,
-    /// squeezed, so words about the same thing stay together.
-    private static func feeling(_ network: WordNetwork) -> ArrangedLayout {
+    /// Where each word goes on its face (u right, v up; the focused word at 0, 0), and the face's
+    /// own captions (Negative / Positive, word types).
+    private static func place(_ members: [Int], network: WordNetwork, focus: Int, positions: [SIMD3<Float>],
+                              arrangement: Arrangement, describing: Bool)
+        -> (spots: [Int: SIMD2<Double>], captions: [(text: String, at: SIMD2<Double>)]) {
         let labels = network.labels
-        var positions = network.positions
-        var covered = network.keys.map { _ in false }
-        for i in network.keys.indices {
-            let p = network.positions[i]
-            let polarity = Float(max(-1, min(1, labels[i].polarity)))
-            positions[i] = SIMD3(polarity * 0.78 + p.x * 0.24, p.y * 0.95, p.z * 0.3)
-            covered[i] = polarity != 0
+        func column(_ words: [Int], u: Double, skipMiddle: Bool = false) -> [Int: SIMD2<Double>] {
+            var spots: [Int: SIMD2<Double>] = [:]
+            if skipMiddle {
+                // Around the focused word: alternately above and below it.
+                for (j, i) in words.enumerated() {
+                    let row = Double(j / 2)
+                    spots[i] = SIMD2(u + (j % 4 < 2 ? -0.08 : 0.08), (j % 2 == 0 ? 1 : -1) * (0.24 + 0.14 * row))
+                }
+            } else {
+                for (j, i) in words.enumerated() {
+                    spots[i] = SIMD2(u + (j % 2 == 0 ? -0.07 : 0.07), (Double(words.count - 1) / 2 - Double(j)) * 0.14)
+                }
+            }
+            return spots
         }
-        let guides = [
-            Guide(text: "Negative", position: SIMD3(-0.78, 1.12, 0), heading: true),
-            Guide(text: "Positive", position: SIMD3(0.78, 1.12, 0), heading: true),
-        ]
-        return ArrangedLayout(positions: positions, covered: covered, guides: guides,
-                              showLinks: network.links.map { _ in false })
+        func meaning() -> [Int: SIMD2<Double>] {
+            let ordered = members.sorted { a, b in
+                let da = positions[a] - positions[focus], db = positions[b] - positions[focus]
+                return atan2(Double(da.y), Double(da.x)) < atan2(Double(db.y), Double(db.x))
+            }
+            var spots: [Int: SIMD2<Double>] = [:]
+            for (j, i) in ordered.enumerated() {
+                let angle = .pi / 2 - 2 * .pi * Double(j) / Double(max(ordered.count, 1))
+                let radius = j % 2 == 0 ? 0.5 : 0.64          // staggered, so neighbouring labels don't collide
+                spots[i] = SIMD2(cos(angle) * radius, sin(angle) * radius)
+            }
+            return spots
+        }
+        switch arrangement {
+        case .meaning:
+            return (meaning(), [])
+        case .opposites:
+            func kind(_ i: Int) -> LinkKind? {
+                network.linksOf[focus].map { network.links[$0] }.first { $0.other(focus) == i }?.kind
+            }
+            let opposite = members.filter { kind($0) == .opposite }
+            guard describing, !opposite.isEmpty else { return (meaning(), []) }
+            let similar = members.filter { kind($0) != .opposite }
+            let top = Double(max(opposite.count, similar.count) - 1) / 2 * 0.14 + 0.16
+            return (column(opposite, u: -0.55).merging(column(similar, u: 0.55)) { a, _ in a },
+                    [("Opposite", SIMD2(-0.55, top)), ("Similar", SIMD2(0.55, top))])
+        case .feeling:
+            let negative = members.filter { labels[$0].polarity < 0 }
+            let positive = members.filter { labels[$0].polarity > 0 }
+            let neutral = members.filter { labels[$0].polarity == 0 }
+            let top = Double(max(negative.count, positive.count, 1) - 1) / 2 * 0.14 + 0.16
+            var captions: [(text: String, at: SIMD2<Double>)] = []
+            if !negative.isEmpty { captions.append(("Negative", SIMD2(-0.6, top))) }
+            if !positive.isEmpty { captions.append(("Positive", SIMD2(0.6, top))) }
+            let spots = column(negative, u: -0.6)
+                .merging(column(positive, u: 0.6)) { a, _ in a }
+                .merging(column(neutral, u: 0, skipMiddle: true)) { a, _ in a }
+            return (spots, captions)
+        case .type:
+            let kinds = ArrangementTypes.groups
+            let rowOf = members.map { i in kinds.firstIndex { $0.types.contains(labels[i].type) } ?? kinds.count - 1 }
+            let present = Array(Set(rowOf)).sorted()
+            let heights = Array([0.3, -0.3, 0.6, -0.6, 0.9].prefix(present.count)).sorted(by: >)
+            var spots: [Int: SIMD2<Double>] = [:]
+            var captions: [(text: String, at: SIMD2<Double>)] = []
+            for (r, kind) in present.enumerated() {
+                let row = zip(members, rowOf).filter { $0.1 == kind }.map(\.0)
+                let step = row.count > 1 ? min(0.26, 1.3 / Double(row.count - 1)) : 0
+                for (j, i) in row.enumerated() {
+                    spots[i] = SIMD2((Double(j) - Double(row.count - 1) / 2) * step, heights[r] + (j % 2 == 0 ? 0.03 : -0.03))
+                }
+                captions.append((kinds[kind].name, SIMD2(0, heights[r] + 0.11)))
+            }
+            return (spots, captions)
+        }
     }
+}
 
-    // MARK: Word type
-
-    static let typeGroups: [(name: String, types: Set<String>)] = [
+/// The kinds of word the Type arrangement sorts by.
+enum ArrangementTypes {
+    static let groups: [(name: String, types: Set<String>)] = [
         ("Nouns", ["noun"]),
         ("Verbs", ["verb"]),
         ("Describing words", ["adjective", "adverb"]),
         ("Expressions", ["expression"]),
         ("Small words", ["pronoun", "preposition", "conjunction", "number", "interjection", "other"]),
     ]
-
-    /// A cloud per kind of word around a ring facing me, each the meaning layout shrunk to fit.
-    private static func type(_ network: WordNetwork) -> ArrangedLayout {
-        let labels = network.labels
-        var counts = [Int](repeating: 0, count: typeGroups.count)
-        let groupOf = network.keys.indices.map { i in
-            typeGroups.firstIndex { $0.types.contains(labels[i].type) } ?? typeGroups.count - 1
-        }
-        for g in groupOf { counts[g] += 1 }
-        let average = Float(max(1, network.keys.count)) / Float(typeGroups.count)
-        let centres = typeGroups.indices.map { g -> SIMD3<Float> in
-            let angle = Float.pi / 2 - 2 * Float.pi * Float(g) / Float(typeGroups.count)
-            return SIMD3(cos(angle) * 0.72, sin(angle) * 0.72, 0)
-        }
-        let size = counts.map { min(0.36, 0.22 * (Float(max($0, 1)) / average).squareRoot()) }
-        var positions = network.positions
-        for i in network.keys.indices {
-            let g = groupOf[i]
-            positions[i] = centres[g] + network.positions[i] * size[g]
-        }
-        let guides = typeGroups.indices.map { g in
-            Guide(text: "\(typeGroups[g].name) · \(counts[g])", position: centres[g] + SIMD3(0, size[g] + 0.1, 0))
-        }
-        return ArrangedLayout(positions: positions, covered: network.keys.map { _ in true }, guides: guides,
-                              showLinks: network.links.map { _ in false })
-    }
-
-    /// Words a view doesn't cover: pushed out to a faint shell around it.
-    private static func faded(_ network: WordNetwork) -> [SIMD3<Float>] {
-        network.keys.indices.map { i in WordNetwork.direction(network.keys[i]) * 2.6 }
-    }
 }
 
 /// N11: a meaning group's soft glow on the zoomed-out network, centred on where most of its
