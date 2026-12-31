@@ -1,0 +1,2405 @@
+{
+  "version" : 1,
+  "words" : [
+    {
+      "cefr" : "A1",
+      "dutch" : "de vraag",
+      "english" : "question",
+      "rank" : 225
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de website",
+      "english" : "website",
+      "rank" : 265
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de groep",
+      "english" : "group",
+      "rank" : 308
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gratis",
+      "english" : "free",
+      "rank" : 411
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "vroeg",
+      "english" : "early",
+      "rank" : 418
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de prijs",
+      "english" : "price",
+      "rank" : 481
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de geschiedenis",
+      "english" : "history",
+      "rank" : 518
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het midden",
+      "english" : "middle",
+      "rank" : 522
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de wedstrijd",
+      "english" : "match; contest",
+      "rank" : 542
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de vorm",
+      "english" : "shape; form",
+      "rank" : 551
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de leeftijd",
+      "english" : "age",
+      "rank" : 560
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het doel",
+      "english" : "goal",
+      "rank" : 573
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het centrum",
+      "english" : "centre",
+      "rank" : 590
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het internet",
+      "english" : "internet",
+      "rank" : 594
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bestaan",
+      "english" : "exist",
+      "rank" : 622
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "kort",
+      "english" : "short",
+      "rank" : 629
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het seizoen",
+      "english" : "season",
+      "rank" : 631
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het bericht",
+      "english" : "message",
+      "rank" : 635
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de meter",
+      "english" : "metre",
+      "rank" : 643
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de omgeving",
+      "english" : "area; surroundings",
+      "rank" : 645
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de kleur",
+      "english" : "color",
+      "rank" : 658
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de site",
+      "english" : "website",
+      "rank" : 660
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het beeld",
+      "english" : "image",
+      "rank" : 668
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het bezoek",
+      "english" : "visit",
+      "rank" : 669
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de lijst",
+      "english" : "list",
+      "rank" : 676
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de club",
+      "english" : "club",
+      "rank" : 685
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "aanwezig",
+      "english" : "present",
+      "rank" : 713
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het eiland",
+      "english" : "island",
+      "rank" : 715
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de zaterdag",
+      "english" : "Saturday",
+      "rank" : 747
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de zee",
+      "english" : "sea",
+      "rank" : 766
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het dorp",
+      "english" : "village",
+      "rank" : 770
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "schrijven",
+      "english" : "write",
+      "rank" : 776
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de reis",
+      "english" : "trip",
+      "rank" : 787
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "hoog",
+      "english" : "high",
+      "rank" : 830
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de les",
+      "english" : "lesson",
+      "rank" : 834
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de pagina",
+      "english" : "page",
+      "rank" : 836
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de kaart",
+      "english" : "map; card",
+      "rank" : 852
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de taal",
+      "english" : "language",
+      "rank" : 855
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het voorbeeld",
+      "english" : "example",
+      "rank" : 856
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de radio",
+      "english" : "radio",
+      "rank" : 867
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dragen",
+      "english" : "wear; carry",
+      "rank" : 873
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "jong",
+      "english" : "young",
+      "rank" : 879
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "wit",
+      "english" : "white",
+      "rank" : 902
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de zomer",
+      "english" : "summer",
+      "rank" : 903
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "genieten",
+      "english" : "enjoy",
+      "rank" : 910
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het gesprek",
+      "english" : "conversation",
+      "rank" : 911
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het voetbal",
+      "english" : "football; soccer",
+      "rank" : 922
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de brand",
+      "english" : "fire",
+      "rank" : 925
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het park",
+      "english" : "park",
+      "rank" : 935
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de sport",
+      "english" : "sport",
+      "rank" : 936
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de vakantie",
+      "english" : "holiday; vacation",
+      "rank" : 972
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bouwen",
+      "english" : "build",
+      "rank" : 979
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ervaring",
+      "english" : "experience",
+      "rank" : 982
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "kosten",
+      "english" : "cost",
+      "rank" : 1004
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de lijn",
+      "english" : "line",
+      "rank" : 1006
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de opdracht",
+      "english" : "assignment",
+      "rank" : 1008
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de oplossing",
+      "english" : "solution",
+      "rank" : 1009
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het gezin",
+      "english" : "family",
+      "rank" : 1019
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de mening",
+      "english" : "opinion",
+      "rank" : 1022
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de post",
+      "english" : "mail",
+      "rank" : 1024
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de zon",
+      "english" : "sun",
+      "rank" : 1027
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de afstand",
+      "english" : "distance",
+      "rank" : 1028
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het festival",
+      "english" : "festival",
+      "rank" : 1034
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het schip",
+      "english" : "ship",
+      "rank" : 1046
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "enorm",
+      "english" : "enormous",
+      "rank" : 1053
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "maandag",
+      "english" : "Monday",
+      "rank" : 1058
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het museum",
+      "english" : "museum",
+      "rank" : 1059
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de rij",
+      "english" : "line; queue",
+      "rank" : 1063
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "zwaar",
+      "english" : "heavy",
+      "rank" : 1071
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de brief",
+      "english" : "letter",
+      "rank" : 1077
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de bus",
+      "english" : "bus",
+      "rank" : 1078
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "hoi",
+      "english" : "hi",
+      "rank" : 1088
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "hopen",
+      "english" : "hope",
+      "rank" : 1089
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de mail",
+      "english" : "email",
+      "rank" : 1091
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "sluiten",
+      "english" : "close",
+      "rank" : 1097
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dagelijks",
+      "english" : "daily",
+      "rank" : 1105
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de wijk",
+      "english" : "neighborhood",
+      "rank" : 1121
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de winkel",
+      "english" : "shop; store",
+      "rank" : 1122
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "interessant",
+      "english" : "interesting",
+      "rank" : 1135
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het weekend",
+      "english" : "weekend",
+      "rank" : 1144
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het gedrag",
+      "english" : "behavior",
+      "rank" : 1148
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de gezondheid",
+      "english" : "health",
+      "rank" : 1149
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "slaan",
+      "english" : "hit",
+      "rank" : 1158
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de rug",
+      "english" : "back",
+      "rank" : 1180
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de trein",
+      "english" : "train",
+      "rank" : 1184
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "warm",
+      "english" : "warm",
+      "rank" : 1190
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de natuur",
+      "english" : "nature",
+      "rank" : 1201
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verdienen",
+      "english" : "earn",
+      "rank" : 1205
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het bos",
+      "english" : "forest",
+      "rank" : 1210
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "donderdag",
+      "english" : "Thursday",
+      "rank" : 1212
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de grens",
+      "english" : "border",
+      "rank" : 1219
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "onderweg",
+      "english" : "on the way",
+      "rank" : 1226
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de rivier",
+      "english" : "river",
+      "rank" : 1229
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "rood",
+      "english" : "red",
+      "rank" : 1230
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het station",
+      "english" : "station",
+      "rank" : 1235
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de angst",
+      "english" : "fear",
+      "rank" : 1242
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het bureau",
+      "english" : "desk; office",
+      "rank" : 1247
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het goud",
+      "english" : "gold",
+      "rank" : 1256
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de muur",
+      "english" : "wall",
+      "rank" : 1265
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de tafel",
+      "english" : "table",
+      "rank" : 1267
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de toestemming",
+      "english" : "permission",
+      "rank" : 1268
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "groen",
+      "english" : "green",
+      "rank" : 1280
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "reizen",
+      "english" : "travel",
+      "rank" : 1288
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het risico",
+      "english" : "risk",
+      "rank" : 1289
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "lastig",
+      "english" : "difficult",
+      "rank" : 1312
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de ochtend",
+      "english" : "morning",
+      "rank" : 1314
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de afdeling",
+      "english" : "department",
+      "rank" : 1320
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de mogelijkheid",
+      "english" : "possibility",
+      "rank" : 1331
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het onderwerp",
+      "english" : "subject",
+      "rank" : 1333
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "woensdag",
+      "english" : "Wednesday",
+      "rank" : 1338
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het dak",
+      "english" : "roof",
+      "rank" : 1348
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het teken",
+      "english" : "sign",
+      "rank" : 1363
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het vervoer",
+      "english" : "transport",
+      "rank" : 1368
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het beroep",
+      "english" : "profession",
+      "rank" : 1372
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de wind",
+      "english" : "wind",
+      "rank" : 1398
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de fiets",
+      "english" : "bike",
+      "rank" : 1410
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de hoek",
+      "english" : "corner",
+      "rank" : 1414
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de kleding",
+      "english" : "clothes",
+      "rank" : 1417
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de krant",
+      "english" : "newspaper",
+      "rank" : 1418
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "laag",
+      "english" : "low",
+      "rank" : 1419
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "oranje",
+      "english" : "orange",
+      "rank" : 1424
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het vlees",
+      "english" : "meat",
+      "rank" : 1438
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ziekte",
+      "english" : "illness",
+      "rank" : 1441
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de brug",
+      "english" : "bridge",
+      "rank" : 1446
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "diep",
+      "english" : "deep",
+      "rank" : 1450
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het geluid",
+      "english" : "sound",
+      "rank" : 1454
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "lachen",
+      "english" : "laugh",
+      "rank" : 1462
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "negen",
+      "english" : "nine",
+      "rank" : 1466
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het strand",
+      "english" : "beach",
+      "rank" : 1470
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de tuin",
+      "english" : "garden",
+      "rank" : 1472
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de honger",
+      "english" : "hunger",
+      "rank" : 1489
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de regen",
+      "english" : "rain",
+      "rank" : 1501
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de verjaardag",
+      "english" : "birthday",
+      "rank" : 1505
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de bal",
+      "english" : "ball",
+      "rank" : 1513
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de boom",
+      "english" : "tree",
+      "rank" : 1515
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vliegen",
+      "english" : "fly",
+      "rank" : 1541
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de voet",
+      "english" : "foot",
+      "rank" : 1542
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "voldoende",
+      "english" : "enough",
+      "rank" : 1543
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de arts",
+      "english" : "doctor",
+      "rank" : 1546
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "blauw",
+      "english" : "blue",
+      "rank" : 1549
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "dinsdag",
+      "english" : "Tuesday",
+      "rank" : 1551
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dromen",
+      "english" : "dream",
+      "rank" : 1552
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "langzaam",
+      "english" : "slow",
+      "rank" : 1561
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de motor",
+      "english" : "motorbike",
+      "rank" : 1567
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de wijn",
+      "english" : "wine",
+      "rank" : 1580
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de boodschap",
+      "english" : "message",
+      "rank" : 1587
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "koud",
+      "english" : "cold",
+      "rank" : 1596
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de studie",
+      "english" : "study",
+      "rank" : 1608
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de televisie",
+      "english" : "television",
+      "rank" : 1609
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "duur",
+      "english" : "expensive",
+      "rank" : 1617
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gezond",
+      "english" : "healthy",
+      "rank" : 1621
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het verkeer",
+      "english" : "traffic",
+      "rank" : 1636
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het voedsel",
+      "english" : "food",
+      "rank" : 1637
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het bad",
+      "english" : "bath",
+      "rank" : 1645
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de interesse",
+      "english" : "interest",
+      "rank" : 1652
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de thee",
+      "english" : "tea",
+      "rank" : 1666
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dansen",
+      "english" : "to dance",
+      "rank" : 1683
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "draaien",
+      "english" : "to turn",
+      "rank" : 1685
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de gast",
+      "english" : "guest",
+      "rank" : 1689
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "hangen",
+      "english" : "to hang",
+      "rank" : 1696
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het restaurant",
+      "english" : "restaurant",
+      "rank" : 1715
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "schoon",
+      "english" : "clean",
+      "rank" : 1716
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "simpel",
+      "english" : "simple",
+      "rank" : 1717
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de winter",
+      "english" : "winter",
+      "rank" : 1733
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het adres",
+      "english" : "address",
+      "rank" : 1735
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het bier",
+      "english" : "beer",
+      "rank" : 1740
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de computer",
+      "english" : "computer",
+      "rank" : 1742
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de oma",
+      "english" : "grandma",
+      "rank" : 1755
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de broek",
+      "english" : "trousers",
+      "rank" : 1775
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "dichtbij",
+      "english" : "nearby",
+      "rank" : 1776
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dom",
+      "english" : "stupid",
+      "rank" : 1778
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "leeg",
+      "english" : "empty",
+      "rank" : 1785
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de keuken",
+      "english" : "kitchen",
+      "rank" : 1808
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de klant",
+      "english" : "customer",
+      "rank" : 1809
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de klas",
+      "english" : "class",
+      "rank" : 1810
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het paard",
+      "english" : "horse",
+      "rank" : 1814
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "tevreden",
+      "english" : "satisfied",
+      "rank" : 1823
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de vis",
+      "english" : "fish",
+      "rank" : 1826
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het vliegtuig",
+      "english" : "airplane",
+      "rank" : 1827
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "eenvoudig",
+      "english" : "simple",
+      "rank" : 1840
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het glas",
+      "english" : "glass",
+      "rank" : 1846
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "populair",
+      "english" : "popular",
+      "rank" : 1855
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "belachelijk",
+      "english" : "ridiculous",
+      "rank" : 1873
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gezellig",
+      "english" : "cozy; pleasant",
+      "rank" : 1882
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "moe",
+      "english" : "tired",
+      "rank" : 1894
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de taak",
+      "english" : "task",
+      "rank" : 1902
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de temperatuur",
+      "english" : "temperature",
+      "rank" : 1904
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gevaarlijk",
+      "english" : "dangerous",
+      "rank" : 1921
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "groeien",
+      "english" : "to grow",
+      "rank" : 1922
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de neus",
+      "english" : "nose",
+      "rank" : 1931
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "duren",
+      "english" : "to last",
+      "rank" : 1954
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "roepen",
+      "english" : "to call; shout",
+      "rank" : 1976
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de tas",
+      "english" : "bag",
+      "rank" : 1983
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het brood",
+      "english" : "bread",
+      "rank" : 1998
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gooien",
+      "english" : "to throw",
+      "rank" : 2008
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "oplossen",
+      "english" : "to solve",
+      "rank" : 2017
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "fietsen",
+      "english" : "to cycle",
+      "rank" : 2042
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "koken",
+      "english" : "to cook",
+      "rank" : 2053
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het ontbijt",
+      "english" : "breakfast",
+      "rank" : 2057
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "starten",
+      "english" : "to start",
+      "rank" : 2071
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "tekenen",
+      "english" : "to draw",
+      "rank" : 2073
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "zwemmen",
+      "english" : "to swim",
+      "rank" : 2079
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dik",
+      "english" : "fat; thick",
+      "rank" : 2089
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de kat",
+      "english" : "cat",
+      "rank" : 2102
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de kleren",
+      "english" : "clothes",
+      "rank" : 2104
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "handig",
+      "english" : "useful; handy",
+      "rank" : 2130
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ruzie",
+      "english" : "argument",
+      "rank" : 2141
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het been",
+      "english" : "leg",
+      "rank" : 2153
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bewegen",
+      "english" : "move",
+      "rank" : 2161
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het dier",
+      "english" : "animal",
+      "rank" : 2162
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "ernstig",
+      "english" : "serious",
+      "rank" : 2165
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "goedemorgen",
+      "english" : "good morning",
+      "rank" : 2166
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de haven",
+      "english" : "harbor",
+      "rank" : 2167
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de machine",
+      "english" : "machine",
+      "rank" : 2170
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "privé",
+      "english" : "private",
+      "rank" : 2176
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het shirt",
+      "english" : "shirt",
+      "rank" : 2179
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de agenda",
+      "english" : "calendar",
+      "rank" : 2192
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bestellen",
+      "english" : "order",
+      "rank" : 2194
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de huid",
+      "english" : "skin",
+      "rank" : 2202
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de korting",
+      "english" : "discount",
+      "rank" : 2208
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "meedoen",
+      "english" : "join in",
+      "rank" : 2211
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de meester",
+      "english" : "teacher",
+      "rank" : 2212
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de praktijk",
+      "english" : "practice",
+      "rank" : 2216
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de straf",
+      "english" : "punishment",
+      "rank" : 2219
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "testen",
+      "english" : "test",
+      "rank" : 2220
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "toevallig",
+      "english" : "by chance",
+      "rank" : 2221
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bezorgd",
+      "english" : "worried",
+      "rank" : 2230
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "breed",
+      "english" : "wide",
+      "rank" : 2231
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het gas",
+      "english" : "gas",
+      "rank" : 2240
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ploeg",
+      "english" : "team",
+      "rank" : 2259
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de regel",
+      "english" : "rule",
+      "rank" : 2261
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "regelen",
+      "english" : "arrange",
+      "rank" : 2262
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ster",
+      "english" : "star",
+      "rank" : 2266
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de stoel",
+      "english" : "chair",
+      "rank" : 2267
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "zwanger",
+      "english" : "pregnant",
+      "rank" : 2274
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het afscheid",
+      "english" : "farewell",
+      "rank" : 2276
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de dans",
+      "english" : "dance",
+      "rank" : 2283
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "geel",
+      "english" : "yellow",
+      "rank" : 2286
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het talent",
+      "english" : "talent",
+      "rank" : 2302
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het toilet",
+      "english" : "toilet",
+      "rank" : 2303
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de verrassing",
+      "english" : "surprise",
+      "rank" : 2306
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "donker",
+      "english" : "dark",
+      "rank" : 2315
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het hout",
+      "english" : "wood",
+      "rank" : 2321
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de humor",
+      "english" : "humor",
+      "rank" : 2322
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de kilo",
+      "english" : "kilo",
+      "rank" : 2326
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "omgaan",
+      "english" : "deal with",
+      "rank" : 2331
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de optie",
+      "english" : "option",
+      "rank" : 2332
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het theater",
+      "english" : "theater",
+      "rank" : 2340
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verzamelen",
+      "english" : "collect",
+      "rank" : 2344
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vriendelijk",
+      "english" : "friendly",
+      "rank" : 2346
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de kast",
+      "english" : "cupboard",
+      "rank" : 2378
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "logisch",
+      "english" : "logical",
+      "rank" : 2381
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de maan",
+      "english" : "moon",
+      "rank" : 2382
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "roze",
+      "english" : "pink",
+      "rank" : 2386
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de student",
+      "english" : "student",
+      "rank" : 2387
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de uitleg",
+      "english" : "explanation",
+      "rank" : 2394
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het zwembad",
+      "english" : "swimming pool",
+      "rank" : 2399
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "droog",
+      "english" : "dry",
+      "rank" : 2410
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de leraar",
+      "english" : "teacher",
+      "rank" : 2418
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het lied",
+      "english" : "song",
+      "rank" : 2419
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "overleven",
+      "english" : "survive",
+      "rank" : 2429
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het papier",
+      "english" : "paper",
+      "rank" : 2430
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de patiënt",
+      "english" : "patient",
+      "rank" : 2431
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het café",
+      "english" : "café",
+      "rank" : 2449
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "enthousiast",
+      "english" : "enthusiastic",
+      "rank" : 2456
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "herstellen",
+      "english" : "recover",
+      "rank" : 2461
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "jarig",
+      "english" : "having a birthday",
+      "rank" : 2462
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de klacht",
+      "english" : "complaint",
+      "rank" : 2463
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de middag",
+      "english" : "afternoon",
+      "rank" : 2465
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het plein",
+      "english" : "square",
+      "rank" : 2475
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het raam",
+      "english" : "window",
+      "rank" : 2477
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de smaak",
+      "english" : "taste",
+      "rank" : 2481
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "studeren",
+      "english" : "study",
+      "rank" : 2483
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de vogel",
+      "english" : "bird",
+      "rank" : 2491
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de boerderij",
+      "english" : "farm",
+      "rank" : 2497
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het gat",
+      "english" : "hole",
+      "rank" : 2503
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de jas",
+      "english" : "coat",
+      "rank" : 2510
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de lente",
+      "english" : "spring",
+      "rank" : 2511
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de lunch",
+      "english" : "lunch",
+      "rank" : 2512
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "samenwerken",
+      "english" : "work together",
+      "rank" : 2520
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "scherp",
+      "english" : "sharp",
+      "rank" : 2522
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de tip",
+      "english" : "tip",
+      "rank" : 2528
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "accepteren",
+      "english" : "accept",
+      "rank" : 2540
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "huilen",
+      "english" : "cry",
+      "rank" : 2560
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de mobiel",
+      "english" : "mobile phone",
+      "rank" : 2572
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "oefenen",
+      "english" : "practice",
+      "rank" : 2573
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "rekenen",
+      "english" : "calculate",
+      "rank" : 2581
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de rook",
+      "english" : "smoke",
+      "rank" : 2582
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verschrikkelijk",
+      "english" : "terrible",
+      "rank" : 2592
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "wild",
+      "english" : "wild",
+      "rank" : 2599
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de zaal",
+      "english" : "hall",
+      "rank" : 2600
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de boer",
+      "english" : "farmer",
+      "rank" : 2604
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het ijs",
+      "english" : "ice cream; ice",
+      "rank" : 2620
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de ingang",
+      "english" : "entrance",
+      "rank" : 2622
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "knap",
+      "english" : "handsome; clever",
+      "rank" : 2623
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de opa",
+      "english" : "grandpa",
+      "rank" : 2635
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het paleis",
+      "english" : "palace",
+      "rank" : 2637
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "redelijk",
+      "english" : "reasonable; fairly",
+      "rank" : 2640
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "roken",
+      "english" : "smoke",
+      "rank" : 2642
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vangen",
+      "english" : "catch",
+      "rank" : 2649
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het afval",
+      "english" : "waste; rubbish",
+      "rank" : 2658
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "het kasteel",
+      "english" : "castle",
+      "rank" : 2669
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "klagen",
+      "english" : "complain",
+      "rank" : 2671
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de laptop",
+      "english" : "laptop",
+      "rank" : 2674
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "ongelooflijk",
+      "english" : "unbelievable",
+      "rank" : 2678
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de paniek",
+      "english" : "panic",
+      "rank" : 2684
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de stress",
+      "english" : "stress",
+      "rank" : 2689
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de verdieping",
+      "english" : "floor; level",
+      "rank" : 2691
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "breken",
+      "english" : "to break",
+      "rank" : 2702
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de buik",
+      "english" : "belly; stomach",
+      "rank" : 2703
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "het cadeau",
+      "english" : "present; gift",
+      "rank" : 2704
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "de geboorte",
+      "english" : "birth",
+      "rank" : 2715
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gerust",
+      "english" : "reassured; calm",
+      "rank" : 2717
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "merken",
+      "english" : "to notice",
+      "rank" : 2729
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "nadenken",
+      "english" : "to think over",
+      "rank" : 2732
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de nek",
+      "english" : "neck",
+      "rank" : 2733
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "de sneeuw",
+      "english" : "snow",
+      "rank" : 2741
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "springen",
+      "english" : "to jump",
+      "rank" : 2742
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "zwak",
+      "english" : "weak",
+      "rank" : 2760
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "aanbieden",
+      "english" : "to offer",
+      "rank" : 2761
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "goedkoop",
+      "english" : "cheap",
+      "rank" : 2826
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "spannend",
+      "english" : "exciting",
+      "rank" : 2850
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "sporten",
+      "english" : "to play sports",
+      "rank" : 2851
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vrolijk",
+      "english" : "cheerful",
+      "rank" : 2864
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "wandelen",
+      "english" : "to walk",
+      "rank" : 2865
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "bruin",
+      "english" : "brown",
+      "rank" : 2876
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "raden",
+      "english" : "to guess",
+      "rank" : 2906
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verhuizen",
+      "english" : "to move house",
+      "rank" : 2919
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "nat",
+      "english" : "wet",
+      "rank" : 2945
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "liegen",
+      "english" : "to lie",
+      "rank" : 2996
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "negeren",
+      "english" : "to ignore",
+      "rank" : 2998
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "zacht",
+      "english" : "soft; gentle",
+      "rank" : 3017
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "drukken",
+      "english" : "to press",
+      "rank" : 3038
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "tellen",
+      "english" : "to count",
+      "rank" : 3065
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "trainen",
+      "english" : "to train",
+      "rank" : 3067
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verbergen",
+      "english" : "to hide",
+      "rank" : 3069
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bezorgen",
+      "english" : "to deliver",
+      "rank" : 3079
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "geldig",
+      "english" : "valid",
+      "rank" : 3090
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "uniek",
+      "english" : "unique",
+      "rank" : 3116
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vullen",
+      "english" : "to fill",
+      "rank" : 3123
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "rennen",
+      "english" : "to run",
+      "rank" : 3167
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "naakt",
+      "english" : "naked",
+      "rank" : 3216
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "onbekend",
+      "english" : "unknown",
+      "rank" : 3219
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "overtuigen",
+      "english" : "convince",
+      "rank" : 3223
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "saai",
+      "english" : "boring",
+      "rank" : 3231
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "blind",
+      "english" : "blind",
+      "rank" : 3250
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "eng",
+      "english" : "scary",
+      "rank" : 3262
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "lukken",
+      "english" : "succeed; work out",
+      "rank" : 3279
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "onzeker",
+      "english" : "uncertain; insecure",
+      "rank" : 3283
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "zwijgen",
+      "english" : "be silent",
+      "rank" : 3301
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "nep",
+      "english" : "fake",
+      "rank" : 3339
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "schreeuwen",
+      "english" : "shout",
+      "rank" : 3356
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "beantwoorden",
+      "english" : "answer",
+      "rank" : 3374
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bidden",
+      "english" : "pray",
+      "rank" : 3375
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "downloaden",
+      "english" : "download",
+      "rank" : 3386
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "jaloers",
+      "english" : "jealous",
+      "rank" : 3405
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "vanmiddag",
+      "english" : "this afternoon",
+      "rank" : 3421
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "branden",
+      "english" : "burn",
+      "rank" : 3444
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "dronken",
+      "english" : "drunk",
+      "rank" : 3450
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "durven",
+      "english" : "dare",
+      "rank" : 3453
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "lenen",
+      "english" : "borrow; lend",
+      "rank" : 3476
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "afsluiten",
+      "english" : "close; finish",
+      "rank" : 3511
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "gaaf",
+      "english" : "cool; awesome",
+      "rank" : 3529
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "informeren",
+      "english" : "inform",
+      "rank" : 3535
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "modern",
+      "english" : "modern",
+      "rank" : 3545
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "stom",
+      "english" : "stupid; annoying",
+      "rank" : 3555
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bevestigen",
+      "english" : "confirm",
+      "rank" : 3581
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "bewaren",
+      "english" : "keep; save",
+      "rank" : 3582
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "digitaal",
+      "english" : "digital",
+      "rank" : 3587
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "hartelijk",
+      "english" : "warm; cordial",
+      "rank" : 3603
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "onthouden",
+      "english" : "remember",
+      "rank" : 3619
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "pijnlijk",
+      "english" : "painful",
+      "rank" : 3623
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "teleurgesteld",
+      "english" : "disappointed",
+      "rank" : 3635
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "herkennen",
+      "english" : "recognize",
+      "rank" : 3668
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "nuttig",
+      "english" : "useful",
+      "rank" : 3679
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "rot",
+      "english" : "rotten; lousy",
+      "rank" : 3691
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "varen",
+      "english" : "sail",
+      "rank" : 3696
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verbaasd",
+      "english" : "surprised",
+      "rank" : 3697
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "aannemen",
+      "english" : "accept; assume",
+      "rank" : 3709
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "aanpassen",
+      "english" : "adjust",
+      "rank" : 3710
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "aantrekkelijk",
+      "english" : "attractive",
+      "rank" : 3711
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "grijs",
+      "english" : "gray",
+      "rank" : 3735
+    },
+    {
+      "cefr" : "A1",
+      "dutch" : "nul",
+      "english" : "zero",
+      "rank" : 3751
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "plat",
+      "english" : "flat",
+      "rank" : 3758
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "prettig",
+      "english" : "pleasant",
+      "rank" : 3760
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vers",
+      "english" : "fresh",
+      "rank" : 3773
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "kussen",
+      "english" : "kiss",
+      "rank" : 3819
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "nieuwsgierig",
+      "english" : "curious",
+      "rank" : 3824
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "vuil",
+      "english" : "dirty",
+      "rank" : 3849
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "weigeren",
+      "english" : "refuse",
+      "rank" : 3852
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "origineel",
+      "english" : "original",
+      "rank" : 3894
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "verstandig",
+      "english" : "sensible",
+      "rank" : 3915
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "voorbereiden",
+      "english" : "prepare",
+      "rank" : 3918
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "wisselen",
+      "english" : "change; exchange",
+      "rank" : 3922
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "beslissen",
+      "english" : "decide",
+      "rank" : 3932
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "favoriet",
+      "english" : "favorite",
+      "rank" : 3948
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "rusten",
+      "english" : "rest",
+      "rank" : 3977
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "schattig",
+      "english" : "cute",
+      "rank" : 3978
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "toegeven",
+      "english" : "admit",
+      "rank" : 3989
+    },
+    {
+      "cefr" : "A2",
+      "dutch" : "trappen",
+      "english" : "kick",
+      "rank" : 3990
+    }
+  ]
+}

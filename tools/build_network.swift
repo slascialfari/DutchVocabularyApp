@@ -547,22 +547,66 @@ struct BuildNetwork {
 
         let index = Dictionary(items.enumerated().map { ($1.key, $0) }, uniquingKeysWith: { a, _ in a })
         var pairs = Set<String>(), degree = [Int](repeating: 0, count: items.count)
+        var incoming = [Int](repeating: 0, count: items.count)
         var links: [[String]] = [], edges: [(Int, Int)] = []
-        let maxDegree = 20
-        func add(_ i: Int, _ j: Int, _ kind: String, _ reason: String) {
+        // A card's own field always fits (up to 15 picks); other cards may add at most 12 links to it,
+        // so a popular word (groot, hoog) keeps its own field instead of filling up with nouns.
+        let maxDegree = 24, maxIncoming = 12
+        func add(_ i: Int, _ j: Int, _ kind: String, _ reason: String, own: Bool = false) {
             let id = i < j ? "\(i)|\(j)" : "\(j)|\(i)"
-            guard i != j, degree[i] < maxDegree, degree[j] < maxDegree, pairs.insert(id).inserted else { return }
-            degree[i] += 1; degree[j] += 1
+            guard i != j, !pairs.contains(id) else { return }
+            if !own { guard degree[i] < maxDegree, degree[j] < maxDegree else { return } }
+            pairs.insert(id); degree[i] += 1; degree[j] += 1
             links.append([items[i].key, items[j].key, kind, String(reason.prefix(80))]); edges.append((i, j))
         }
         var dropped = 0
+        struct Proposal { let i: Int; let j: Int; let kind: String; let reason: String; let position: Int }
+        var proposals: [Proposal] = []
+        var proposed = Set<String>()
         for (i, item) in items.enumerated() {
             let allowed = Set(cands[i].map { items[$0].key }).union(sharedKeys)
             guard let field = chosen[item.key] else { continue }
-            for pick in field.describe.prefix(5) + field.actions.prefix(5) + field.phrases.prefix(5) {
-                guard allowed.contains(pick.to), let j = index[pick.to] else { dropped += 1; continue }
-                add(i, j, pick.kind, pick.reason)
+            for list in [field.describe, field.actions, field.phrases] {
+                for (p, pick) in list.prefix(5).enumerated() {
+                    guard allowed.contains(pick.to), let j = index[pick.to], j != i else { dropped += 1; continue }
+                    proposals.append(Proposal(i: i, j: j, kind: pick.kind, reason: pick.reason, position: p))
+                    proposed.insert("\(i)>\(j)")
+                }
             }
+        }
+        // The pair's type from both sides: a verb makes it an action; otherwise any side's action or
+        // phrase wins over describe; opposite only between describing words.
+        var kindsFor: [String: Set<String>] = [:]
+        for pr in proposals { kindsFor[pr.i < pr.j ? "\(pr.i)|\(pr.j)" : "\(pr.j)|\(pr.i)", default: []].insert(pr.kind) }
+        func type(_ i: Int) -> String { labelled[items[i].key]?.type ?? "other" }
+        func pairKind(_ i: Int, _ j: Int) -> String {
+            let ks = kindsFor[i < j ? "\(i)|\(j)" : "\(j)|\(i)"] ?? []
+            if type(i) == "verb" || type(j) == "verb" || ks.contains("action") { return "action" }
+            if ks.contains("phrase") { return "phrase" }
+            let describing: Set<String> = ["adjective", "adverb", "expression"]
+            if ks.contains("opposite"), describing.contains(type(i)), describing.contains(type(j)) { return "opposite" }
+            return "similar"
+        }
+        // 1. Links both cards chose. 2. Every card's own picks, best first, round by round.
+        for pr in proposals where proposed.contains("\(pr.j)>\(pr.i)") { add(pr.i, pr.j, pairKind(pr.i, pr.j), pr.reason, own: true) }
+        // Within a round, the words met most often in Dutch go first, so het huis and de fiets
+        // get their describing words before rarer cards fill up groot or veilig.
+        let freqForms = try String(contentsOfFile: "DutchVocab/Resources/wordfreq_nl.txt", encoding: .utf8)
+            .split(whereSeparator: \.isNewline).map { String($0.split(separator: " ").first ?? "") }
+        let freq = Dictionary(freqForms.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        let common = items.map { item -> Int in
+            var w = item.key
+            for a in ["de ", "het "] where w.hasPrefix(a) { w.removeFirst(a.count) }
+            return w.contains(" ") ? Int.max : (freq[w] ?? Int.max - 1)
+        }
+        let rounds = Dictionary(grouping: proposals, by: \.position).sorted { $0.key < $1.key }.map(\.value)
+        for round in rounds {
+        for pr in round.sorted(by: { common[$0.i] < common[$1.i] }) {
+            let id = pr.i < pr.j ? "\(pr.i)|\(pr.j)" : "\(pr.j)|\(pr.i)"
+            guard !pairs.contains(id), incoming[pr.j] < maxIncoming || proposed.contains("\(pr.j)>\(pr.i)") else { continue }
+            add(pr.i, pr.j, pairKind(pr.i, pr.j), pr.reason, own: true)
+            if pairs.contains(id) { incoming[pr.j] += 1 }
+        }
         }
         // Words on the same scale know each other: each to its two nearest in meaning on that scale.
         let unit = items.map { item -> [Float] in

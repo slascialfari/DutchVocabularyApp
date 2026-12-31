@@ -164,7 +164,14 @@ struct NetworkTests {
                 if let dutch = expr["dutch"] as? String { keys.insert(dutch.lowercased()) }
             }
         }
+        // The field words (hoog, de fiets…) join the core list in the network.
+        let fieldURL = try #require(Bundle.main.url(forResource: "field_words", withExtension: "json"))
+        let field = try JSONSerialization.jsonObject(with: Data(contentsOf: fieldURL)) as? [String: Any]
+        for word in field?["words"] as? [[String: Any]] ?? [] {
+            if let dutch = word["dutch"] as? String { keys.insert(dutch.lowercased()) }
+        }
         #expect(network.keys.allSatisfy(keys.contains))
+        #expect(network.keys.contains("hoog") && network.keys.contains("de fiets"))
         // Every word has at least one link.
         #expect(network.linksOf.allSatisfy { !$0.isEmpty })
     }
