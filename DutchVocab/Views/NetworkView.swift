@@ -75,7 +75,8 @@ struct NetworkView: View {
         let scene = NetworkScene(
             network: network, states: states, visible: visible,
             labels: network.keys.map { byKey[$0]?.dutch ?? $0 }, linkStates: linkStates,
-            arrangement: arrangement, layout: layout)
+            arrangement: arrangement, layout: layout,
+            glows: arrangement == .meaning ? GroupGlow.make(network, positions: layout.positions, visible: visible) : [])
         let focus = selected.flatMap {
             $0 < network.keys.count ? network.focus(on: $0, states: states, linkStates: linkStates) : nil
         }
@@ -850,6 +851,8 @@ struct NetworkScene {
     let arrangement: Arrangement
     /// Where the arrangement puts each word, which words it covers, and its captions.
     let layout: ArrangedLayout
+    /// The meaning groups' glows on the zoomed-out network (Meaning only).
+    let glows: [GroupGlow]
 
     var positions: [SIMD3<Float>] { layout.positions }
 }
@@ -912,6 +915,9 @@ struct Camera {
         let z: Double
         var inFront: Bool { Camera.distance - z > 0.05 }
     }
+
+    /// Points per world unit at the pivot's plane (times a point's `scale` elsewhere).
+    var unit: CGFloat { min(size.width, max(120, size.height - state.lift)) * 0.40 * state.zoom }
 
     /// `p` is relative to the pivot.
     func project(_ p: SIMD3<Double>) -> Projected {
@@ -1259,6 +1265,24 @@ struct NetworkDrawing: View, Animatable {
 
             let blur = 3.5 * cam.focus
             let backOpacity = 1 - 0.68 * cam.focus
+            // Zoomed out with nothing focused, the groups glow and the lines step back; zooming in
+            // brings the lines back.
+            let overview = Self.overview(cam, glows: !scene.glows.isEmpty)
+            if overview > 0.01 {
+                let camera = Camera(state: cam, size: size)
+                let pivot = SIMD3(cam.px, cam.py, cam.pz)
+                context.drawLayer { layer in
+                    for glow in scene.glows {
+                        let q = camera.project(SIMD3(Double(glow.centre.x), Double(glow.centre.y), Double(glow.centre.z)) - pivot)
+                        guard q.inFront else { continue }
+                        let r = CGFloat(glow.radius) * camera.unit * q.scale * 1.1
+                        let colour = Color(hue: glow.hue, saturation: 0.6, brightness: 0.9)
+                        layer.fill(Path(ellipseIn: CGRect(x: q.point.x - r, y: q.point.y - r, width: r * 2, height: r * 2)),
+                                   with: .radialGradient(Gradient(colors: [colour.opacity(0.16 * overview), colour.opacity(0)]),
+                                                         center: q.point, startRadius: 0, endRadius: r))
+                    }
+                }
+            }
             context.drawLayer { layer in
                 if blur > 0.2 { layer.addFilter(.blur(radius: blur)) }
                 layer.opacity = backOpacity
@@ -1266,7 +1290,7 @@ struct NetworkDrawing: View, Animatable {
                 for bucket in 0..<3 {
                     let fade = [0.35, 0.65, 1.0][bucket]
                     for (look, path) in links[bucket] ?? [:] {
-                        Self.stroke(path, look: look, in: &layer, opacity: fade, focus: false)
+                        Self.stroke(path, look: look, in: &layer, opacity: fade * (1 - 0.8 * overview), focus: false)
                     }
                     for (lit, path) in dots[bucket] ?? [:] {
                         if lit == .ring {
@@ -1338,6 +1362,26 @@ struct NetworkDrawing: View, Animatable {
         // The flat views have room for more names: they read like a chart.
         let limit = focused ? 22 : (scene.arrangement == .meaning ? 8 : 16)
         var taken: [CGRect] = []
+        // The meaning groups' names, over their glows, before any word.
+        let overview = Self.overview(cam, glows: !scene.glows.isEmpty)
+        if overview > 0.3 {
+            let camera = Camera(state: cam, size: g.size)
+            let pivot = SIMD3(cam.px, cam.py, cam.pz)
+            for glow in scene.glows {
+                let q = camera.project(SIMD3(Double(glow.centre.x), Double(glow.centre.y), Double(glow.centre.z)) - pivot)
+                guard q.inFront else { continue }
+                let colour = Color(hue: glow.hue, saturation: 0.35, brightness: 1)
+                let resolved = context.resolve(Text(glow.name).font(.caption2.weight(.semibold))
+                    .foregroundStyle(colour.opacity(min(1, (overview - 0.3) * 2))))
+                let size = resolved.measure(in: CGSize(width: 220, height: 40))
+                let rect = CGRect(x: q.point.x - size.width / 2, y: q.point.y - size.height / 2,
+                                  width: size.width, height: size.height).insetBy(dx: -3, dy: -1)
+                guard !taken.contains(where: { $0.intersects(rect) }) else { continue }
+                taken.append(rect)
+                context.fill(Path(roundedRect: rect, cornerRadius: 4), with: .color(NetworkCanvas.space.opacity(0.55)))
+                context.draw(resolved, at: q.point, anchor: .center)
+            }
+        }
         // The arrangement's captions (scale names, Negative / Positive, word types), fading with focus.
         if cam.focus < 0.95, cam.morph > 0.5 {
             let camera = Camera(state: cam, size: g.size)
@@ -1401,6 +1445,12 @@ struct NetworkDrawing: View, Animatable {
         let state = look.state
         let base = focus ? (state == .unseen ? 0.55 : 0.9) : (state == .unseen ? 0.2 : (state == .solid ? 0.55 : 0.38))
         context.stroke(path, with: .color(look.group.color.opacity(min(1, base * opacity))), style: style(state, focus: focus))
+    }
+
+    /// 1 when zoomed out with nothing focused (glows on, lines faint), 0 from zoom 1.7 or in focus.
+    static func overview(_ cam: CameraState, glows: Bool) -> Double {
+        guard glows else { return 0 }
+        return (1 - cam.focus) * min(1, max(0, (1.7 - cam.zoom) / 0.7)) * cam.morph
     }
 
     private static func bucket(_ z: Double) -> Int { z < -0.3 ? 0 : (z < 0.3 ? 1 : 2) }

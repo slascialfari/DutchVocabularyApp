@@ -184,3 +184,43 @@ struct ArrangedLayout: Sendable {
         network.keys.indices.map { i in WordNetwork.direction(network.keys[i]) * 2.6 }
     }
 }
+
+/// N11: a meaning group's soft glow on the zoomed-out network, centred on where most of its
+/// words sit (its densest part, not its average: groups overlap a lot).
+struct GroupGlow: Sendable, Hashable {
+    let name: String
+    let centre: SIMD3<Float>
+    let radius: Float
+    let count: Int
+    /// 0…1 around the colour wheel, fixed per group.
+    let hue: Double
+
+    /// The glows for the words on show, biggest group first; groups with fewer than `minimum` words are left out.
+    static func make(_ network: WordNetwork, positions: [SIMD3<Float>], visible: [Bool], minimum: Int = 8) -> [GroupGlow] {
+        var members: [String: [Int]] = [:]
+        for i in network.keys.indices where visible[i] && !network.labels[i].theme.isEmpty {
+            members[network.labels[i].theme, default: []].append(i)
+        }
+        func distance(_ a: SIMD3<Float>, _ b: SIMD3<Float>) -> Float {
+            let d = a - b
+            return (d * d).sum().squareRoot()
+        }
+        var glows: [GroupGlow] = []
+        for (name, words) in members where words.count >= minimum {
+            // Mean shift: start at the average, then move to the average of the closest half, three times.
+            var centre = words.map { positions[$0] }.reduce(.zero, +) / Float(words.count)
+            var core = words
+            for _ in 0..<3 {
+                core = words.sorted { distance(positions[$0], centre) < distance(positions[$1], centre) }
+                    .prefix(max(minimum / 2, words.count / 2)).map { $0 }
+                centre = core.map { positions[$0] }.reduce(.zero, +) / Float(core.count)
+            }
+            let spread = core.map { distance(positions[$0], centre) }.sorted()
+            let radius = spread.isEmpty ? 0.1 : spread[spread.count * 3 / 4]
+            let hue = Double(Themes.all.firstIndex(of: name) ?? 0) / Double(max(1, Themes.all.count))
+            glows.append(GroupGlow(name: name, centre: centre, radius: max(0.08, min(0.4, radius)),
+                                   count: words.count, hue: hue))
+        }
+        return glows.sorted { ($0.count, $1.name) > ($1.count, $0.name) }
+    }
+}

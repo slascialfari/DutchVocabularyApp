@@ -73,3 +73,23 @@ struct WordFieldTests {
         #expect(field.contexts[0].actions.count == 5)
     }
 }
+
+struct GroupGlowTests {
+    @Test func aGroupGlowsWhereMostOfItsWordsSit() {
+        // Eight words of one group close together at x = 0.5, and one stray far away.
+        var keys: [String] = [], positions: [SIMD3<Float>] = [], labels: [WordLabels] = []
+        for i in 0..<8 {
+            keys.append("w\(i)"); positions.append(SIMD3(0.5 + Float(i) * 0.01, 0, 0))
+            labels.append(WordLabels(type: "noun", polarity: 0, scale: "", pole: 0, theme: "food & drink"))
+        }
+        keys.append("far"); positions.append(SIMD3(-1, 0, 0))
+        labels.append(WordLabels(type: "noun", polarity: 0, scale: "", pole: 0, theme: "food & drink"))
+        keys.append("alone"); positions.append(.zero)
+        labels.append(WordLabels(type: "noun", polarity: 0, scale: "", pole: 0, theme: "time & dates"))
+        let network = WordNetwork(keys: keys, positions: positions, links: [], labels: labels)
+        let glows = GroupGlow.make(network, positions: positions, visible: keys.map { _ in true })
+        #expect(glows.count == 1)                    // "time & dates" has too few words
+        #expect(glows[0].name == "food & drink" && glows[0].count == 9)
+        #expect(abs(glows[0].centre.x - 0.535) < 0.05)
+    }
+}
