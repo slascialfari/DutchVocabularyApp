@@ -56,3 +56,20 @@ struct ArrangementTests {
         #expect(layout.guides.contains { $0.text.hasPrefix("Nouns") })
     }
 }
+
+struct WordFieldTests {
+    @Test func cleanedDropsTheWordItselfRepeatsAndEmptyContexts() {
+        let e = { (d: String) in WordField.Entry(dutch: d, english: "") }
+        let raw = WordField(contexts: [
+            .init(name: "Size", describe: [e("kort"), e("Lang"), e("kort"), e("groot")], phrases: [e("lang haar")],
+                  actions: (1...7).map { e("doe \($0)") }),
+            .init(name: "Empty", describe: [e("lang")], phrases: [], actions: []),
+            .init(name: "Time", describe: [], phrases: [e("lang geleden")], actions: []),
+            .init(name: "Fourth", describe: [e("x")], phrases: [], actions: []),
+        ])
+        let field = WordFieldService.cleaned(raw, word: "lang")
+        #expect(field.contexts.map(\.name) == ["Size", "Time"])
+        #expect(field.contexts[0].describe.map(\.dutch) == ["kort", "groot"])
+        #expect(field.contexts[0].actions.count == 5)
+    }
+}

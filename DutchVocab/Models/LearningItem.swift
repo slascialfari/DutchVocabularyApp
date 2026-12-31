@@ -83,6 +83,8 @@ final class LearningItem {
     var lastReviewedAt: Date? = nil
     /// "Explain this" (expressions, separable verbs, particles); nil until asked.
     var explanation: ItemExplanation? = nil
+    /// The word field (N10): its contexts, with what to describe, say and do with it; nil until asked.
+    var wordField: WordField? = nil
     /// Last time this card came up as a spot check (known word re-tested), for the daily limit.
     var spotCheckedAt: Date? = nil
 

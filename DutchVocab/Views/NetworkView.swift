@@ -25,9 +25,10 @@ struct NetworkView: View {
     @State private var selected: Int?
     @State private var cardExpanded = ProcessInfo.processInfo.arguments.contains("-networkExpanded")
     /// The open card's tab: links first, as they matter most.
-    @State private var cardTab: CardTab = ProcessInfo.processInfo.arguments.contains("-networkExplain") ? .explain : .links
+    @State private var cardTab: CardTab = ProcessInfo.processInfo.arguments.contains("-networkExplain") ? .explain
+        : (ProcessInfo.processInfo.arguments.contains("-networkField") ? .field : .links)
 
-    enum CardTab: Hashable { case links, paths, explain }
+    enum CardTab: Hashable { case links, field, paths, explain }
     @State private var query = ""
     @FocusState private var searching: Bool
     @State private var pending: PendingWord?
@@ -462,6 +463,7 @@ struct NetworkView: View {
                 // know, and an explanation, asked for once and kept on the card.
                 Picker("Show", selection: $cardTab) {
                     Text("Links · \(neighbours.count)").tag(CardTab.links)
+                    Text("Field").tag(CardTab.field)
                     Text("Paths").tag(CardTab.paths)
                     Text("Explain").tag(CardTab.explain)
                 }
@@ -487,6 +489,17 @@ struct NetworkView: View {
                             }
                             .scrollBounceBehavior(.basedOnSize)
                         }
+                    case .field:
+                        WordFieldBox(
+                            item: item,
+                            mine: neighbours.map { scene.labels[network.links[$0].other(node)] },
+                            resolve: { dutch in
+                                let found = network.index[dutch.lowercased()] ?? Self.bareIndex(network)[WordNetwork.bare(dutch)]
+                                return found.map { ($0, scene.states[$0]) }
+                            },
+                            open: { select($0) },
+                            add: { lookUp($0) })
+                        .id(item.key)
                     case .paths:
                         if focus.paths.isEmpty {
                             Text("No path from words I know yet.")
@@ -503,7 +516,7 @@ struct NetworkView: View {
                         .defaultScrollAnchor(.bottom, for: .sizeChanges)
                     }
                 }
-                .frame(maxHeight: cardTab == .explain ? 320 : 230, alignment: .top)
+                .frame(maxHeight: cardTab == .explain || cardTab == .field ? 320 : 230, alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -674,7 +687,8 @@ struct NetworkView: View {
             selected = node
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("-networkLinks")
-                || ProcessInfo.processInfo.arguments.contains("-networkExplain") { return }
+                || ProcessInfo.processInfo.arguments.contains("-networkExplain")
+                || ProcessInfo.processInfo.arguments.contains("-networkField") { return }
             #endif
             cardTab = .links
         }
@@ -760,6 +774,16 @@ struct NetworkView: View {
         }
         pulse = (node, (pulse?.id ?? 0) + 1)
         try? context.save()
+    }
+
+    /// Network nodes by their bare form (no article, lowercased), to find a field word.
+    @MainActor private static var bareCache: (count: Int, index: [String: Int]) = (0, [:])
+    @MainActor private static func bareIndex(_ network: WordNetwork) -> [String: Int] {
+        if bareCache.count != network.keys.count {
+            bareCache = (network.keys.count, Dictionary(network.keys.enumerated().map { (WordNetwork.bare($1), $0) },
+                                                        uniquingKeysWith: { a, _ in a }))
+        }
+        return bareCache.index
     }
 
     /// Words one and then two links away from `key`.
@@ -1051,11 +1075,21 @@ struct NetworkCanvas: View {
             return atan2(y * cp - z1 * sp, x1)
         }
         var layout: [Int: SIMD3<Double>] = [focus.node: .zero]
-        let ring = focus.hops.filter { $0.value == 1 }.map(\.key).sorted { screenAngle($0) < screenAngle($1) }
+        // The ring in three sections, one per group (describe from the top, then phrases, then
+        // actions, clockwise), with a gap between them; within a section, the directions they had.
+        func rank(_ i: Int) -> Int { scene.network.group(of: i, in: focus)?.rawValue ?? 9 }
+        let ring = focus.hops.filter { $0.value == 1 }.map(\.key)
+            .sorted { (rank($0), screenAngle($0)) < (rank($1), screenAngle($1)) }
+        let sections = Set(ring.map(rank)).count
+        let slots = Double(max(ring.count + (sections > 1 ? sections : 0), 1))
         var angleOf: [Int: Double] = [:]
-        let start = ring.first.map(screenAngle) ?? 0
+        var slot = 0
+        var last: Int?
         for (k, node) in ring.enumerated() {
-            let angle = start + 2 * .pi * Double(k) / Double(max(ring.count, 1))
+            if let last, last != rank(node), sections > 1 { slot += 1 }
+            last = rank(node)
+            let angle = .pi / 2 - 2 * .pi * Double(slot) / slots
+            slot += 1
             let radius = k % 2 == 0 ? 0.5 : 0.64          // staggered, so neighbouring labels don't collide
             angleOf[node] = angle
             layout[node] = world(cos(angle) * radius, sin(angle) * radius)
