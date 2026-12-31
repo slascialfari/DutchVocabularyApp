@@ -16,6 +16,12 @@ struct NetworkView: View {
     @Query private var memories: [LinkMemory]
     @State private var linkItFor: LearningItem?
     @State private var showAll = ProcessInfo.processInfo.arguments.contains("-networkAll")
+    /// What pulls the words together (N9). `-arrange NAME` opens on one (Simulator demos).
+    @State private var arrangement: Arrangement = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-arrange"), i + 1 < args.count else { return .meaning }
+        return Arrangement(rawValue: args[i + 1]) ?? .meaning
+    }()
     @State private var selected: Int?
     @State private var cardExpanded = ProcessInfo.processInfo.arguments.contains("-networkExpanded")
     /// The open card's tab: links first, as they matter most.
@@ -64,9 +70,11 @@ struct NetworkView: View {
             LinkStrength.state(words: LinkState(states[link.a], states[link.b]),
                                memory: memoryByKey.isEmpty ? nil : memoryByKey[LinkStrength.key(network.keys[link.a], network.keys[link.b])])
         }
+        let layout = ArrangedLayout.make(network, arrangement)
         let scene = NetworkScene(
             network: network, states: states, visible: visible,
-            labels: network.keys.map { byKey[$0]?.dutch ?? $0 }, linkStates: linkStates)
+            labels: network.keys.map { byKey[$0]?.dutch ?? $0 }, linkStates: linkStates,
+            arrangement: arrangement, layout: layout)
         let focus = selected.flatMap {
             $0 < network.keys.count ? network.focus(on: $0, states: states, linkStates: linkStates) : nil
         }
@@ -179,10 +187,26 @@ struct NetworkView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     Spacer(minLength: 8)
+                    Menu {
+                        Picker("Arrange by", selection: $arrangement) {
+                            ForEach(Arrangement.allCases, id: \.self) { option in
+                                Label(option.label, systemImage: option.symbol).tag(option)
+                            }
+                        }
+                    } label: {
+                        Label(arrangement.shortLabel, systemImage: arrangement.symbol)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .font(.caption.weight(.medium))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(.tertiarySystemFill), in: Capsule())
+                    }
+                    .accessibilityLabel("Arrange by: \(arrangement.label)")
                     Button {
                         withAnimation { showAll.toggle() }
                     } label: {
-                        Label(showAll ? "All grey" : "Nearby", systemImage: showAll ? "circle.grid.3x3.fill" : "circle.grid.3x3")
+                        Image(systemName: showAll ? "circle.grid.3x3.fill" : "circle.grid.3x3")
                             .lineLimit(1)
                             .fixedSize()
                             .font(.caption.weight(.medium))
@@ -191,6 +215,7 @@ struct NetworkView: View {
                             .background(Color(.tertiarySystemFill), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(showAll ? "All grey words" : "Grey words nearby")
                     .accessibilityHint("Shows every grey word, or only the ones next to mine")
                 }
                 if !loose.isEmpty {
@@ -311,6 +336,10 @@ struct NetworkView: View {
     /// a word's brightness = how well I know it.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if arrangement != .meaning {
+                Label(arrangement.blurb, systemImage: arrangement.symbol)
+                    .font(.caption.weight(.medium))
+            }
             FlowLayout(spacing: 12, lineSpacing: 6) {
                 ForEach(LinkGroup.allCases, id: \.self) { group in
                     HStack(spacing: 6) {
@@ -794,6 +823,11 @@ struct NetworkScene {
     let labels: [String]
     /// Each link's strength now (its words, held back by its own memory).
     let linkStates: [LinkState]
+    let arrangement: Arrangement
+    /// Where the arrangement puts each word, which words it covers, and its captions.
+    let layout: ArrangedLayout
+
+    var positions: [SIMD3<Float>] { layout.positions }
 }
 
 // MARK: - Camera
@@ -811,19 +845,21 @@ struct CameraState: VectorArithmetic {
     var swap = 1.0
     /// 0…1: the ring spreading from a word I just rated.
     var glow = 1.0
+    /// 0…1: gliding from the previous arrangement to this one.
+    var morph = 1.0
     /// The point the camera turns around: the focused word, or the middle of the network.
     var px = 0.0, py = 0.0, pz = 0.0
 
-    private var values: [Double] { [yaw, pitch, zoom, lift, focus, swap, glow, px, py, pz] }
+    private var values: [Double] { [yaw, pitch, zoom, lift, focus, swap, glow, px, py, pz, morph] }
 
     private init(_ v: [Double]) {
         (yaw, pitch, zoom, lift, focus) = (v[0], v[1], v[2], v[3], v[4])
-        (swap, glow, px, py, pz) = (v[5], v[6], v[7], v[8], v[9])
+        (swap, glow, px, py, pz, morph) = (v[5], v[6], v[7], v[8], v[9], v[10])
     }
 
     init() {}
 
-    static var zero: CameraState { CameraState(Array(repeating: 0, count: 10)) }
+    static var zero: CameraState { CameraState(Array(repeating: 0, count: 11)) }
 
     static func + (a: CameraState, b: CameraState) -> CameraState {
         CameraState(zip(a.values, b.values).map { $0 + $1 })
@@ -890,11 +926,13 @@ struct NetworkCanvas: View {
     @State private var previousLayout: [Int: SIMD3<Double>] = [:]
     @State private var dragStart: (yaw: Double, pitch: Double)?
     @State private var zoomStart: Double?
+    /// Where the words were in the previous arrangement, while they glide to the new one.
+    @State private var fromPositions: [SIMD3<Float>] = []
 
     var body: some View {
         GeometryReader { geo in
             NetworkDrawing(scene: scene, shown: shown, previous: previous, shownLayout: shownLayout,
-                           previousLayout: previousLayout, pulseNode: pulse?.node, cam: cam)
+                           previousLayout: previousLayout, fromPositions: fromPositions, pulseNode: pulse?.node, cam: cam)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 4)
@@ -920,6 +958,11 @@ struct NetworkCanvas: View {
                 .accessibilityLabel(accessibilityText)
         }
         .onChange(of: focus) { old, new in move(from: old, to: new) }
+        .onChange(of: scene.arrangement) { old, new in rearrange(from: old, to: new) }
+        .onAppear {
+            // The flat views face me square on from the start.
+            if scene.arrangement != .meaning { (cam.yaw, cam.pitch) = (0, 0) }
+        }
         .onChange(of: bottomInset, initial: true) { _, inset in
             withAnimation(.snappy) { cam.lift = Double(inset) }
         }
@@ -934,6 +977,26 @@ struct NetworkCanvas: View {
             return "Focused on \(scene.labels[shown.node]), with \(shown.members.count - 1) linked words"
         }
         return "Word network, \(scene.visible.filter { $0 }.count) words"
+    }
+
+    /// Glide every word to its place in the new arrangement. With nothing focused the camera turns to
+    /// face the flat views square on; with a word focused it follows that word.
+    private func rearrange(from old: Arrangement, to new: Arrangement) {
+        fromPositions = ArrangedLayout.make(scene.network, old).positions
+        cam.morph = 0
+        withAnimation(.easeInOut(duration: 0.9)) {
+            cam.morph = 1
+            if let shown {
+                let p = scene.positions[shown.node]
+                (cam.px, cam.py, cam.pz) = (Double(p.x), Double(p.y), Double(p.z))
+            } else {
+                (cam.yaw, cam.pitch) = new == .meaning ? (0.6, -0.25) : (0, 0)
+                cam.zoom = 1
+                (cam.px, cam.py, cam.pz) = (0, 0, 0)
+            }
+        } completion: {
+            if cam.morph >= 1 { fromPositions = [] }
+        }
     }
 
     /// Glide to the new focus: its word becomes the pivot, its words gather, the rest spreads out and blurs.
@@ -954,7 +1017,7 @@ struct NetworkCanvas: View {
         shown = new
         shownLayout = constellation(for: new)
         cam.swap = old == nil ? 1 : 0
-        let p = scene.network.positions[new.node]
+        let p = scene.positions[new.node]
         // Zoom so the whole constellation fits the free space.
         let reach = shownLayout.values.map { ($0 * $0).sum().squareRoot() }.max() ?? 0.64
         let fit = min(1.2, 0.95 / max(reach, 0.64))
@@ -982,7 +1045,7 @@ struct NetworkCanvas: View {
             return SIMD3(x * cy - z1 * sy, wy, x * sy + z1 * cy)
         }
         func screenAngle(_ i: Int) -> Double {
-            let d = scene.network.positions[i] - scene.network.positions[focus.node]
+            let d = scene.positions[i] - scene.positions[focus.node]
             let x = Double(d.x), y = Double(d.y), z = Double(d.z)
             let x1 = x * cy + z * sy, z1 = -x * sy + z * cy
             return atan2(y * cp - z1 * sp, x1)
@@ -1013,12 +1076,13 @@ struct NetworkCanvas: View {
     /// The word under a tap: focused words win over the blurred ones behind them.
     private func nearest(to point: CGPoint, size: CGSize) -> Int? {
         let geometry = NetworkDrawing.Geometry(scene: scene, shown: shown, previous: previous, shownLayout: shownLayout,
-                                               previousLayout: previousLayout, cam: cam, size: size)
+                                               previousLayout: previousLayout, from: fromPositions, cam: cam, size: size)
         var best: (node: Int, d: CGFloat, member: Bool)?
         for i in scene.network.keys.indices where geometry.isVisible(i) {
             let p = geometry.projected[i]
             guard p.inFront else { continue }
             let member = geometry.weight[i] > 0.5
+            guard member || scene.layout.covered[i] else { continue }
             let d = hypot(p.point.x - point.x, p.point.y - point.y)
             guard d < (member ? 30 : 20) else { continue }
             if let b = best {
@@ -1038,6 +1102,7 @@ struct NetworkDrawing: View, Animatable {
     let previous: WordNetwork.Focus?
     let shownLayout: [Int: SIMD3<Double>]
     let previousLayout: [Int: SIMD3<Double>]
+    let fromPositions: [SIMD3<Float>]
     let pulseNode: Int?
     var cam: CameraState
 
@@ -1057,14 +1122,21 @@ struct NetworkDrawing: View, Animatable {
         let projected: [Camera.Projected]
         let weight: [Double]
         let scene: NetworkScene
+        let size: CGSize
 
         init(scene: NetworkScene, shown: WordNetwork.Focus?, previous: WordNetwork.Focus?,
-             shownLayout: [Int: SIMD3<Double>], previousLayout: [Int: SIMD3<Double>], cam: CameraState, size: CGSize) {
+             shownLayout: [Int: SIMD3<Double>], previousLayout: [Int: SIMD3<Double>], from: [SIMD3<Float>],
+             cam: CameraState, size: CGSize) {
             self.scene = scene
+            self.size = size
             let camera = Camera(state: cam, size: size)
             let pivot = SIMD3(cam.px, cam.py, cam.pz)
             func world(_ p: SIMD3<Float>) -> SIMD3<Double> { SIMD3(Double(p.x), Double(p.y), Double(p.z)) }
-            let positions = scene.network.positions
+            let target = scene.positions
+            let t = Float(cam.morph)
+            let positions = cam.morph < 1 && from.count == target.count
+                ? zip(from, target).map { $0 + ($1 - $0) * t }
+                : target
             let newCentre = shown.map { world(positions[$0.node]) }
             let oldCentre = previous.map { world(positions[$0.node]) }
             var projected: [Camera.Projected] = []
@@ -1110,7 +1182,7 @@ struct NetworkDrawing: View, Animatable {
         Canvas { context, size in
             let network = scene.network
             let g = Geometry(scene: scene, shown: shown, previous: previous, shownLayout: shownLayout,
-                             previousLayout: previousLayout, cam: cam, size: size)
+                             previousLayout: previousLayout, from: fromPositions, cam: cam, size: size)
             let p = g.projected
             let zoomSize = CGFloat(min(2.2, max(0.8, cam.zoom.squareRoot())))
 
@@ -1132,13 +1204,19 @@ struct NetworkDrawing: View, Animatable {
                     } else {
                         focusLinks[look, default: Path()].addLines([a.point, b.point])
                     }
-                } else {
+                } else if scene.layout.showLinks[index] {
                     links[Self.bucket((a.z + b.z) / 2), default: [:]][look, default: Path()].addLines([a.point, b.point])
                 }
             }
             var members: [Int] = []
+            var fadedDots = Path()
             for i in network.keys.indices where g.isVisible(i) && p[i].inFront {
                 if g.weight[i] > 0.5 { members.append(i); continue }
+                if !scene.layout.covered[i] {
+                    let r = 1.4 * p[i].scale * zoomSize
+                    fadedDots.addEllipse(in: CGRect(x: p[i].point.x - r, y: p[i].point.y - r, width: r * 2, height: r * 2))
+                    continue
+                }
                 let base: CGFloat = scene.states[i] == .unseen ? 1.6 : 2.9
                 let r = base * p[i].scale * zoomSize
                 dots[Self.bucket(p[i].z), default: [:]][Lit(scene.states[i]), default: Path()]
@@ -1150,6 +1228,7 @@ struct NetworkDrawing: View, Animatable {
             context.drawLayer { layer in
                 if blur > 0.2 { layer.addFilter(.blur(radius: blur)) }
                 layer.opacity = backOpacity
+                layer.fill(fadedDots, with: .color(.white.opacity(scene.arrangement == .opposites ? 0.05 : 0.1)))
                 for bucket in 0..<3 {
                     let fade = [0.35, 0.65, 1.0][bucket]
                     for (look, path) in links[bucket] ?? [:] {
@@ -1217,13 +1296,34 @@ struct NetworkDrawing: View, Animatable {
             }
         } else {
             scene.network.keys.indices
-                .filter { g.isVisible($0) && scene.states[$0] != .unseen && p[$0].inFront }
+                .filter { g.isVisible($0) && scene.layout.covered[$0] && scene.states[$0] != .unseen && p[$0].inFront }
                 .sorted { p[$0].z > p[$1].z }
                 .prefix(30)
                 .map { $0 }
         }
-        let limit = focused ? 22 : 8
+        // The flat views have room for more names: they read like a chart.
+        let limit = focused ? 22 : (scene.arrangement == .meaning ? 8 : 16)
         var taken: [CGRect] = []
+        // The arrangement's captions (scale names, Negative / Positive, word types), fading with focus.
+        if cam.focus < 0.95, cam.morph > 0.5 {
+            let camera = Camera(state: cam, size: g.size)
+            let pivot = SIMD3(cam.px, cam.py, cam.pz)
+            let opacity = (1 - cam.focus) * min(1, (cam.morph - 0.5) * 2)
+            for guide in scene.layout.guides {
+                let q = camera.project(SIMD3(Double(guide.position.x), Double(guide.position.y), Double(guide.position.z)) - pivot)
+                guard q.inFront else { continue }
+                let text = Text(guide.heading ? guide.text.uppercased() : guide.text)
+                    .font(guide.heading ? .caption.weight(.bold) : .caption2.weight(.semibold))
+                    .foregroundStyle(Color(white: guide.heading || guide.word ? 0.85 : 0.55).opacity(opacity))
+                let resolved = context.resolve(text)
+                let size = resolved.measure(in: CGSize(width: 220, height: 40))
+                let rect = CGRect(x: q.point.x - size.width / 2, y: q.point.y - size.height / 2,
+                                  width: size.width, height: size.height).insetBy(dx: -2, dy: 0)
+                guard !taken.contains(where: { $0.intersects(rect) }) else { continue }
+                taken.append(rect)
+                context.draw(resolved, at: q.point, anchor: .center)
+            }
+        }
         for node in candidates where taken.count < limit {
             let isSelected = node == shown?.node && focused
             let text = Text(scene.labels[node])

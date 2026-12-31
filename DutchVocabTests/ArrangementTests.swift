@@ -1,0 +1,58 @@
+import simd
+import Testing
+@testable import DutchVocab
+
+struct ArrangementTests {
+    /// hoog and laag on the height scale, blij positive, ziek negative, de fiets a neutral noun.
+    private func sample() -> WordNetwork {
+        let keys = ["hoog", "laag", "blij", "ziek", "de fiets"]
+        let labels = [
+            WordLabels(type: "adjective", polarity: 0, scale: "height", pole: 1, theme: ""),
+            WordLabels(type: "adjective", polarity: 0, scale: "height", pole: -1, theme: ""),
+            WordLabels(type: "adjective", polarity: 1, scale: "mood", pole: 1, theme: ""),
+            WordLabels(type: "adjective", polarity: -1, scale: "health", pole: -1, theme: ""),
+            WordLabels(type: "noun", polarity: 0, scale: "", pole: 0, theme: ""),
+        ]
+        let positions = keys.indices.map { SIMD3<Float>(Float($0) * 0.1, 0.2, 0) }
+        let links = [WordNetwork.Link(a: 0, b: 1, kind: .opposite, reason: ""),
+                     WordNetwork.Link(a: 0, b: 4, kind: .similar, reason: ""),
+                     WordNetwork.Link(a: 0, b: 2, kind: .similar, reason: "")]
+        return WordNetwork(keys: keys, positions: positions, links: links, labels: labels)
+    }
+
+    @Test func meaningKeepsTheBuiltLayout() {
+        let network = sample()
+        let layout = ArrangedLayout.make(network, .meaning)
+        #expect(layout.positions == network.positions)
+        #expect(layout.covered.allSatisfy { $0 })
+        #expect(layout.showLinks.allSatisfy { $0 })
+    }
+
+    @Test func oppositesPutTheEndsOfAScaleApartOnOneLine() {
+        let layout = ArrangedLayout.make(sample(), .opposites)
+        let hoog = layout.positions[0], laag = layout.positions[1]
+        #expect(abs(hoog.y - laag.y) < 0.05)
+        #expect(hoog.x - laag.x > 0.7)
+        #expect(layout.covered == [true, true, true, true, false])
+        // Only the link along the height scale is drawn.
+        #expect(layout.showLinks == [true, false, false])
+        #expect(layout.guides.contains { $0.text == "height" })
+        #expect(layout.guides.contains { $0.text == "hoog" && $0.word })
+    }
+
+    @Test func feelingSplitsNegativeFromPositive() {
+        let layout = ArrangedLayout.make(sample(), .feeling)
+        #expect(layout.positions[2].x > 0.4)       // blij
+        #expect(layout.positions[3].x < -0.4)      // ziek
+        #expect(layout.covered == [false, false, true, true, false])
+        #expect(layout.showLinks.allSatisfy { !$0 })
+    }
+
+    @Test func wordTypeGroupsNounsApartFromDescribingWords() {
+        let layout = ArrangedLayout.make(sample(), .type)
+        let adjective = layout.positions[0], noun = layout.positions[4]
+        #expect(simd_distance(adjective, noun) > 0.5)
+        #expect(simd_distance(layout.positions[0], layout.positions[1]) < 0.3)
+        #expect(layout.guides.contains { $0.text.hasPrefix("Nouns") })
+    }
+}
