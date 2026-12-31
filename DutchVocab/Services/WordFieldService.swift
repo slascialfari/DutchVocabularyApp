@@ -92,7 +92,7 @@ final class WordFieldService {
     }
 
     /// At most 3 contexts and 5 per group, no empty contexts, never the word itself, no repeats.
-    static func cleaned(_ field: WordField, word: String) -> WordField {
+    nonisolated static func cleaned(_ field: WordField, word: String) -> WordField {
         let own = WordNetwork.bare(word)
         var contexts: [WordField.Context] = []
         for var context in field.contexts.prefix(3) {
