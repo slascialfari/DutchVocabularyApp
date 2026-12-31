@@ -21,6 +21,42 @@ enum LinkKind: String, CaseIterable, Sendable {
     }
 }
 
+/// The job a linked word does for the word in focus; links are coloured by it.
+/// Describe: words that do the same job (close in meaning, opposites). Phrases: what it is said in
+/// (its family, words said with it). Actions: what happens in the same scene. Mine: links I made.
+enum LinkGroup: Int, CaseIterable, Comparable, Sendable {
+    case describe, phrases, actions, mine
+
+    init(kind: LinkKind, mine: Bool) {
+        if mine || kind == .moment { self = .mine; return }
+        switch kind {
+        case .close, .opposite: self = .describe
+        case .family, .together: self = .phrases
+        case .scene, .moment: self = .actions
+        }
+    }
+
+    static func < (a: LinkGroup, b: LinkGroup) -> Bool { a.rawValue < b.rawValue }
+
+    var label: String {
+        switch self {
+        case .describe: "Describe with it"
+        case .phrases: "Phrases with it"
+        case .actions: "Actions with it"
+        case .mine: "My links"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .describe: "Describe"
+        case .phrases: "Phrases"
+        case .actions: "Actions"
+        case .mine: "Mine"
+        }
+    }
+}
+
 /// How strong a link is right now. For now it follows the weaker of its two words
 /// (links get their own schedule in N1): both known → solid, one still red → new,
 /// one not seen yet → a thin grey link waiting to light up.
@@ -62,6 +98,7 @@ struct WordNetwork: Sendable {
         var mine = false
 
         func other(_ node: Int) -> Int { node == a ? b : a }
+        var group: LinkGroup { LinkGroup(kind: kind, mine: mine) }
     }
 
     let keys: [String]
@@ -219,6 +256,17 @@ struct WordNetwork: Sendable {
             }
         }
         return Focus(node: node, members: members, pathLinks: pathLinks, paths: paths, hops: hops, via: via)
+    }
+
+    /// The group a word in a focus belongs to: that of its link to the focused word, or for a word
+    /// further along a path, that of the word it is reached through. My own link wins a tie.
+    func group(of member: Int, in focus: Focus) -> LinkGroup? {
+        let near = focus.via[member] ?? member
+        guard near != focus.node else { return nil }
+        let groups = linksOf[focus.node].map { links[$0] }
+            .filter { $0.other(focus.node) == near }
+            .map(\.group)
+        return groups.contains(.mine) ? .mine : groups.min()
     }
 
     /// Shortest paths (fewest links) from known words to `node`, passing only through words I've seen.

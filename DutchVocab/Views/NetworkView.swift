@@ -89,6 +89,8 @@ struct NetworkView: View {
                     if let pending {
                         pendingCard(pending, network: network)
                     } else if let node = selected, let item = byKey[network.keys[node]], let focus {
+                        let groups = Set(network.linksOf[node].map { network.links[$0].group }).sorted()
+                        if !groups.isEmpty, query.isEmpty { focusLegend(groups) }
                         card(node: node, item: item, focus: focus, scene: scene, byKey: byKey)
                     } else if query.isEmpty {
                         legend
@@ -258,7 +260,7 @@ struct NetworkView: View {
                         searching = false
                         select(node)
                     } label: {
-                        Circle().fill(NetworkDrawing.color(scene.states[node])).frame(width: 9, height: 9)
+                        KnowledgeDot(state: scene.states[node], size: 9)
                         Text(scene.labels[node]).font(.body.weight(.medium))
                         Text(glosses[node]).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -305,14 +307,29 @@ struct NetworkView: View {
         .buttonStyle(.plain)
     }
 
+    /// Line colour = what the linked word does; line style = how strong the link is;
+    /// a word's brightness = how well I know it.
     private var legend: some View {
         VStack(alignment: .leading, spacing: 8) {
             FlowLayout(spacing: 12, lineSpacing: 6) {
-                ForEach(LinkState.allCases, id: \.self) { state in
+                ForEach(LinkGroup.allCases, id: \.self) { group in
                     HStack(spacing: 6) {
-                        LinkSwatch(state: state)
-                        Text(state.label).font(.caption2)
+                        LinkSwatch(group: group, state: .solid)
+                        Text(group.shortLabel).font(.caption2)
                     }
+                }
+            }
+            HStack(spacing: 12) {
+                ForEach([MapState.known, .notKnown, .unseen], id: \.self) { state in
+                    HStack(spacing: 5) {
+                        KnowledgeDot(state: state, size: 8)
+                        Text(state == .known ? "Known" : (state == .notKnown ? "Learning" : "Not seen"))
+                            .font(.caption2)
+                    }
+                }
+                HStack(spacing: 5) {
+                    LinkSwatch(group: .describe, state: .fading, neutral: true)
+                    Text("Fading link").font(.caption2)
                 }
             }
             Text("Drag to turn · pinch to zoom · tap a word to focus it")
@@ -325,6 +342,26 @@ struct NetworkView: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
         .padding(10)
         .allowsHitTesting(false)
+    }
+
+    /// One line above the card while a word is focused: the groups its links fall in.
+    private func focusLegend(_ groups: [LinkGroup]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(groups, id: \.self) { group in
+                HStack(spacing: 5) {
+                    Circle().fill(group.color).frame(width: 7, height: 7)
+                    Text(group.label).font(.caption2.weight(.medium))
+                }
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.ultraThinMaterial, in: Capsule())
+        .padding(.horizontal, 10)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Word card
@@ -351,7 +388,7 @@ struct NetworkView: View {
                             Text(item.english).foregroundStyle(.secondary).lineLimit(1)
                         }
                         HStack(spacing: 6) {
-                            Circle().fill(NetworkDrawing.color(state)).frame(width: 9, height: 9)
+                            KnowledgeDot(state: state, size: 9)
                             Text(state.label).font(.caption.weight(.medium))
                             Text("· \(item.cefr)").font(.caption).foregroundStyle(.secondary)
                             if item.isUserAdded {
@@ -537,7 +574,7 @@ struct NetworkView: View {
                             }
                             Button { select(node) } label: {
                                 HStack(spacing: 5) {
-                                    Circle().fill(NetworkDrawing.color(scene.states[node])).frame(width: 7, height: 7)
+                                    KnowledgeDot(state: scene.states[node], size: 7)
                                     Text(scene.labels[node]).font(.subheadline.weight(i == path.count - 1 ? .bold : .regular))
                                 }
                                 .padding(.horizontal, 8)
@@ -555,8 +592,8 @@ struct NetworkView: View {
     private func linkRow(_ link: WordNetwork.Link, state: LinkState, other: Int, scene: NetworkScene,
                          item: LearningItem?) -> some View {
         HStack(spacing: 10) {
-            LinkSwatch(state: state)
-            Circle().fill(NetworkDrawing.color(scene.states[other])).frame(width: 9, height: 9)
+            LinkSwatch(group: link.group, state: state)
+            KnowledgeDot(state: scene.states[other], size: 9)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     Text(item?.dutch ?? scene.network.keys[other]).font(.subheadline.weight(.medium))
@@ -1009,8 +1046,11 @@ struct NetworkDrawing: View, Animatable {
         set { cam = newValue }
     }
 
-    static let grey = Color(white: 0.42)
-    static func color(_ state: MapState) -> Color { state == .unseen ? grey : state.color }
+    /// A link's look: colour from its group, style from its strength.
+    struct LinkLook: Hashable {
+        let group: LinkGroup
+        let state: LinkState
+    }
 
     /// Where every word is drawn this frame, and how much it belongs to the focus (0 = background).
     struct Geometry {
@@ -1075,20 +1115,25 @@ struct NetworkDrawing: View, Animatable {
             let zoomSize = CGFloat(min(2.2, max(0.8, cam.zoom.squareRoot())))
 
             // Background: everything outside the focus, batched by depth and state, blurred as focus grows.
-            var links: [Int: [LinkState: Path]] = [:]
-            var dots: [Int: [MapState: Path]] = [:]
-            var focusLinks: [LinkState: Path] = [:]
+            var links: [Int: [LinkLook: Path]] = [:]
+            var dots: [Int: [Lit: Path]] = [:]
+            var focusLinks: [LinkLook: Path] = [:]
             var pathLinks = Path()
+            var pathLooks: [LinkLook: Path] = [:]
             let pathSet = shown?.pathLinks ?? []
             for (index, link) in network.links.enumerated() where g.isVisible(link.a) && g.isVisible(link.b) {
                 let a = p[link.a], b = p[link.b]
                 guard a.inFront, b.inFront else { continue }
-                let state = scene.linkStates[index]
+                let look = LinkLook(group: link.group, state: scene.linkStates[index])
                 if g.weight[link.a] > 0.5, g.weight[link.b] > 0.5 {
-                    if pathSet.contains(index) { pathLinks.addLines([a.point, b.point]) }
-                    focusLinks[state, default: Path()].addLines([a.point, b.point])
+                    if pathSet.contains(index) {
+                        pathLinks.addLines([a.point, b.point])
+                        pathLooks[look, default: Path()].addLines([a.point, b.point])
+                    } else {
+                        focusLinks[look, default: Path()].addLines([a.point, b.point])
+                    }
                 } else {
-                    links[Self.bucket((a.z + b.z) / 2), default: [:]][state, default: Path()].addLines([a.point, b.point])
+                    links[Self.bucket((a.z + b.z) / 2), default: [:]][look, default: Path()].addLines([a.point, b.point])
                 }
             }
             var members: [Int] = []
@@ -1096,7 +1141,7 @@ struct NetworkDrawing: View, Animatable {
                 if g.weight[i] > 0.5 { members.append(i); continue }
                 let base: CGFloat = scene.states[i] == .unseen ? 1.6 : 2.9
                 let r = base * p[i].scale * zoomSize
-                dots[Self.bucket(p[i].z), default: [:]][scene.states[i], default: Path()]
+                dots[Self.bucket(p[i].z), default: [:]][Lit(scene.states[i]), default: Path()]
                     .addEllipse(in: CGRect(x: p[i].point.x - r, y: p[i].point.y - r, width: r * 2, height: r * 2))
             }
 
@@ -1107,26 +1152,44 @@ struct NetworkDrawing: View, Animatable {
                 layer.opacity = backOpacity
                 for bucket in 0..<3 {
                     let fade = [0.35, 0.65, 1.0][bucket]
-                    for (state, path) in links[bucket] ?? [:] {
-                        Self.stroke(path, state: state, in: &layer, opacity: fade, focus: false)
+                    for (look, path) in links[bucket] ?? [:] {
+                        Self.stroke(path, look: look, in: &layer, opacity: fade, focus: false)
                     }
-                    for (state, path) in dots[bucket] ?? [:] {
-                        layer.fill(path, with: .color(Self.color(state).opacity(fade)))
+                    for (lit, path) in dots[bucket] ?? [:] {
+                        if lit == .ring {
+                            layer.stroke(path, with: .color(lit.white.opacity(fade)), lineWidth: 1)
+                        } else {
+                            layer.fill(path, with: .color(lit.white.opacity(fade)))
+                        }
                     }
                 }
             }
 
             // The focus: its links, the paths from known words glowing, then its words on top.
-            for (state, path) in focusLinks {
-                Self.stroke(path, state: state, in: &context, opacity: 1, focus: true)
+            for (look, path) in focusLinks {
+                Self.stroke(path, look: look, in: &context, opacity: 1, focus: true)
             }
-            context.stroke(pathLinks, with: .color(.white.opacity(0.22)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
-            context.stroke(pathLinks, with: .color(.white.opacity(0.85)), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
+            // A path from a word I know glows white underneath and keeps its group's colour on top.
+            context.stroke(pathLinks, with: .color(.white.opacity(0.2)), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+            for (look, path) in pathLooks {
+                context.stroke(path, with: .color(look.group.color), style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+            }
             for i in members.sorted(by: { p[$0].z < p[$1].z }) {
                 let selected = i == shown?.node
-                let r = (selected ? 7 : (scene.states[i] == .unseen ? 3.6 : 4.8)) * p[i].scale * zoomSize * 0.8
+                let lit = Lit(scene.states[i])
+                let r = (selected ? 7 : (lit == .faint ? 3.6 : 4.8)) * p[i].scale * zoomSize * 0.8
                 let rect = CGRect(x: p[i].point.x - r, y: p[i].point.y - r, width: r * 2, height: r * 2)
-                context.fill(Path(ellipseIn: rect), with: .color(Self.color(scene.states[i])))
+                // A soft halo in the colour of its group shows at a glance what the word does here.
+                if !selected, let shown, let group = network.group(of: i, in: shown) {
+                    let halo = rect.insetBy(dx: -r * 0.9, dy: -r * 0.9)
+                    context.fill(Path(ellipseIn: halo), with: .color(group.color.opacity(0.28)))
+                }
+                if lit == .ring {
+                    context.fill(Path(ellipseIn: rect), with: .color(NetworkCanvas.space))
+                    context.stroke(Path(ellipseIn: rect.insetBy(dx: 0.9, dy: 0.9)), with: .color(lit.white), lineWidth: 1.8)
+                } else {
+                    context.fill(Path(ellipseIn: rect), with: .color(lit.white))
+                }
                 if selected {
                     context.stroke(Path(ellipseIn: rect.insetBy(dx: -4, dy: -4)), with: .color(.white.opacity(0.85)), lineWidth: 1.5)
                 }
@@ -1136,7 +1199,7 @@ struct NetworkDrawing: View, Animatable {
             if let node = pulseNode, cam.glow < 1 {
                 let r = (8 + 40 * cam.glow) * p[node].scale
                 context.stroke(Path(ellipseIn: CGRect(x: p[node].point.x - r, y: p[node].point.y - r, width: r * 2, height: r * 2)),
-                               with: .color(Self.color(scene.states[node]).opacity(1 - cam.glow)), lineWidth: 3)
+                               with: .color(.white.opacity(1 - cam.glow)), lineWidth: 3)
             }
 
             drawLabels(members: members, geometry: g, in: &context)
@@ -1187,50 +1250,99 @@ struct NetworkDrawing: View, Animatable {
         }
     }
 
-    private static func stroke(_ path: Path, state: LinkState, in context: inout GraphicsContext, opacity: Double, focus: Bool) {
+    /// Strength as the line's style: solid and thick, thinner while growing, dashed when fading or
+    /// new, hairline before both words are seen.
+    static func style(_ state: LinkState, focus: Bool) -> StrokeStyle {
         let boost: CGFloat = focus ? 1.8 : 1
-        let style: StrokeStyle = switch state {
-        case .solid: StrokeStyle(lineWidth: 1.1 * boost)
-        case .growing: StrokeStyle(lineWidth: 0.7 * boost)
+        return switch state {
+        case .solid: StrokeStyle(lineWidth: 1.3 * boost)
+        case .growing: StrokeStyle(lineWidth: 0.8 * boost)
         case .fading: StrokeStyle(lineWidth: 0.7 * boost, dash: [4, 3])
         case .new: StrokeStyle(lineWidth: 0.6 * boost, dash: [2, 3])
-        case .unseen: StrokeStyle(lineWidth: 0.4 * boost)
+        case .unseen: StrokeStyle(lineWidth: 0.4 * boost, dash: [1, 3])
         }
-        let base = focus ? 0.8 : (state == .unseen ? 0.22 : (state == .solid ? 0.55 : 0.35))
-        context.stroke(path, with: .color(LinkSwatch.color(state).opacity(min(1, base * opacity))), style: style)
+    }
+
+    private static func stroke(_ path: Path, look: LinkLook, in context: inout GraphicsContext, opacity: Double, focus: Bool) {
+        let state = look.state
+        let base = focus ? (state == .unseen ? 0.55 : 0.9) : (state == .unseen ? 0.2 : (state == .solid ? 0.55 : 0.38))
+        context.stroke(path, with: .color(look.group.color.opacity(min(1, base * opacity))), style: style(state, focus: focus))
     }
 
     private static func bucket(_ z: Double) -> Int { z < -0.3 ? 0 : (z < 0.3 ? 1 : 2) }
 }
 
-/// A short line in a link state's style, for legends and link rows.
+/// A short line in a link's colour (its group) and style (its strength), for legends and link rows.
 struct LinkSwatch: View {
+    let group: LinkGroup
     let state: LinkState
-
-    static func color(_ state: LinkState) -> Color {
-        switch state {
-        case .solid: MapState.known.color
-        case .growing: MapState.likely.color
-        case .fading: MapState.fading.color
-        case .new: MapState.notKnown.color
-        case .unseen: Color(white: 0.5)
-        }
-    }
+    /// Grey, to show only the style.
+    var neutral = false
 
     var body: some View {
         Canvas { context, size in
             var path = Path()
             path.move(to: CGPoint(x: 0, y: size.height / 2))
             path.addLine(to: CGPoint(x: size.width, y: size.height / 2))
-            let dash: [CGFloat] = switch state {
-            case .fading: [4, 3]
-            case .new: [2, 3]
-            default: []
-            }
-            let width: CGFloat = state == .solid ? 2.5 : (state == .unseen ? 1 : 1.8)
-            context.stroke(path, with: .color(Self.color(state)), style: StrokeStyle(lineWidth: width, dash: dash))
+            let style = NetworkDrawing.style(state, focus: true)
+            let colour = neutral ? Color(white: 0.75) : group.color
+            context.stroke(path, with: .color(colour.opacity(state == .unseen ? 0.6 : 1)), style: style)
         }
         .frame(width: 18, height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
+extension LinkGroup {
+    /// Bright enough on the dark network, and apart from the orange accent.
+    var color: Color {
+        switch self {
+        case .describe: Color(red: 0x60 / 255, green: 0xA5 / 255, blue: 0xFA / 255)   // blue
+        case .phrases: Color(red: 0xFB / 255, green: 0xBF / 255, blue: 0x24 / 255)    // amber
+        case .actions: Color(red: 0x34 / 255, green: 0xD3 / 255, blue: 0x99 / 255)    // green
+        case .mine: Color(red: 0xF4 / 255, green: 0x72 / 255, blue: 0xB6 / 255)       // pink
+        }
+    }
+}
+
+/// How a word shows how well I know it: bright when known, a ring while learning, dimmer when
+/// fading, faint when not seen. Colour is left to the links.
+enum Lit {
+    case bright, dimmed, ring, faint
+
+    init(_ state: MapState) {
+        switch state {
+        case .solid, .known, .likely: self = .bright
+        case .fading: self = .dimmed
+        case .notKnown: self = .ring
+        case .unseen: self = .faint
+        }
+    }
+
+    var white: Color {
+        switch self {
+        case .bright, .ring: Color(white: 0.96)
+        case .dimmed: Color(white: 0.62)
+        case .faint: Color(white: 0.4)
+        }
+    }
+}
+
+/// A word's dot outside the canvas (card, lists, legend), drawn like on the canvas.
+struct KnowledgeDot: View {
+    let state: MapState
+    var size: CGFloat = 9
+
+    var body: some View {
+        let lit = Lit(state)
+        Group {
+            if lit == .ring {
+                Circle().strokeBorder(lit.white, lineWidth: max(1.5, size / 5))
+            } else {
+                Circle().fill(lit.white)
+            }
+        }
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

@@ -20,6 +20,33 @@ struct NetworkTests {
         #expect(network.positions[3] == SIMD3(0, 0, 1))
     }
 
+    @Test func linksAreGroupedByWhatTheWordDoes() {
+        #expect(LinkGroup(kind: .close, mine: false) == .describe)
+        #expect(LinkGroup(kind: .opposite, mine: false) == .describe)
+        #expect(LinkGroup(kind: .family, mine: false) == .phrases)
+        #expect(LinkGroup(kind: .together, mine: false) == .phrases)
+        #expect(LinkGroup(kind: .scene, mine: false) == .actions)
+        #expect(LinkGroup(kind: .scene, mine: true) == .mine)
+        #expect(LinkGroup(kind: .moment, mine: false) == .mine)
+    }
+
+    @Test func aFocusWordTakesTheGroupOfItsLink() {
+        // huis — tuin (scene), huis — sleutel (together, and my own close link), sleutel — maan.
+        let network = WordNetwork(
+            keys: ["het huis", "de tuin", "de sleutel", "de maan"],
+            positions: Array(repeating: .zero, count: 4),
+            links: [.init(a: 0, b: 1, kind: .scene, reason: ""),
+                    .init(a: 0, b: 2, kind: .together, reason: ""),
+                    .init(a: 2, b: 0, kind: .close, reason: "", mine: true),
+                    .init(a: 2, b: 3, kind: .opposite, reason: "")])
+        let focus = WordNetwork.Focus(node: 0, members: [0, 1, 2, 3], pathLinks: [], paths: [],
+                                      hops: [0: 0, 1: 1, 2: 1, 3: 2], via: [3: 2])
+        #expect(network.group(of: 0, in: focus) == nil)
+        #expect(network.group(of: 1, in: focus) == .actions)
+        #expect(network.group(of: 2, in: focus) == .mine)      // my link wins over "together"
+        #expect(network.group(of: 3, in: focus) == .mine)      // reached through sleutel
+    }
+
     @Test func linkTakesTheWeakerWord() {
         #expect(LinkState(.solid, .known) == .solid)
         #expect(LinkState(.known, .likely) == .growing)

@@ -136,6 +136,12 @@ Concept: https://claude.ai/artifact/Mra6ejcCZju6922VYnea92. Words are linked the
 - **N6 Strengthen missions:** tap-only link questions (why together, which belongs in the scene, tell apart) for fading, new and mix-up links; in Progress and up to two per lesson.
 - **N7 Recall hints:** Hint lights the strongest path from a known word to the target instead of the meaning. Replaces the on-demand Word web.
 
+### N8–N10 — Word field: the network by what a word does (31 Dec, branch `word-field`; before N4–N7)
+The network linked words that are related, not what I can say with them ("lang" had six phrases and "groot", nothing to describe someone with, no verbs). Turn the focus into a word field around its contexts.
+- **N8 Link colours by type ✅ (31 Dec):** links are coloured by what the other word does: blue Describe with it (close in meaning, opposite), amber Phrases with it (family, said together), green Actions with it (same scene), pink My links. Strength is the line's style (thick solid, thinner growing, dashed fading or new, dotted hairline not seen). A word's brightness shows how well I know it (bright = known, ring = learning, dim = fading, faint = not seen), so colour is left to the links; the Map keeps red / yellow / green. Focused words get a soft halo in their group's colour; a one-line legend of the groups shows above the card; paths from known words glow white under their own colour.
+- **N9 Word field:** on focus, the AI builds the word's contexts (chips: "Size: a person or thing" · "Time" for lang) and per context three labelled groups of up to 5: Describe with it, Phrases with it, Actions with it, including words not in my list (faint, tap to see and add). One call per word, stored. The ring is split into the three groups.
+- **N10 Group glows in the overview:** no lines when zoomed out, a soft glow and name per meaning group. Replaces M2.
+
 ## Later
 - Real-text check (was S4, parked 26 Dec: graded reading now covers the learning path). Paste a real text (news article, letter) → % familiar + add its unknown words; optionally pin 2–3 as benchmarks on Home. Kept as the proof that generated-text progress carries over to real Dutch.
 - Grow the word list: extend the seed in steps of ~1,000 base words (toward ~3,000) and merge new words into an existing install without touching progress. Do it before the unchecked words run low.
