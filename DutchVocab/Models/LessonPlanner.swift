@@ -12,17 +12,20 @@ struct DailyMix: Equatable {
     var spotPercent: Int
     /// When more reviews are due than their share, new words pause and reviews take their room.
     var pauseNewWhenBehind = true
+    /// Say it cards a day (R2), on top of the cards.
+    var sayIt = 0
 
-    init(cards: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true) {
+    init(cards: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true, sayIt: Int = 0) {
         self.cards = max(0, cards)
         self.newPercent = newPercent
         self.spotPercent = spotPercent
         self.pauseNewWhenBehind = pauseNewWhenBehind
+        self.sayIt = max(0, sayIt)
     }
 
-    init(minutes: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true) {
+    init(minutes: Int, newPercent: Int, spotPercent: Int, pauseNewWhenBehind: Bool = true, sayIt: Int = 0) {
         self.init(cards: minutes * 60 / Self.secondsPerCard, newPercent: newPercent,
-                  spotPercent: spotPercent, pauseNewWhenBehind: pauseNewWhenBehind)
+                  spotPercent: spotPercent, pauseNewWhenBehind: pauseNewWhenBehind, sayIt: sayIt)
     }
 
     /// The day's cards split by the mix: (reviews, new, spot checks).
@@ -53,11 +56,14 @@ struct DailyPlan {
     var laterReviews: [LearningItem] = []
     /// Cards already practised today.
     var doneToday = 0
+    /// Say it cards for today (R2), and how many are done.
+    var sayIt: [LearningItem] = []
+    var doneSayIt = 0
 
-    var cardCount: Int { reviews.count + new.count + spotChecks.count }
+    var cardCount: Int { reviews.count + new.count + spotChecks.count + sayIt.count }
     var isEmpty: Bool { cardCount == 0 }
     /// Today's whole session: done plus still to do.
-    var total: Int { doneToday + cardCount }
+    var total: Int { doneToday + doneSayIt + cardCount }
 
     /// What a "Keep going" round offers once today's cards are done: waiting reviews first.
     var extra: [LearningItem] { laterReviews + extraNew }
@@ -154,13 +160,28 @@ enum LessonPlanner {
         // Room the others don't use (too few new words or spot checks) goes to reviews.
         takeReviews += min(reviews.count - takeReviews, room)
 
+        // Say it: verbs and expressions I recognise, due, not already on today's cards; the ones I
+        // added first, then never tried (most useful, most common), then the most overdue.
+        let today = Set((Array(reviews.prefix(takeReviews)) + Array(waitingNew.prefix(takeNew))
+                         + Array(spotPool.prefix(takeSpot))).map(\.key))
+        let doneSayIt = items.filter { ($0.sayItAt ?? .distantPast) >= startOfToday }.count
+        let sayItPool = items
+            .filter { $0.isSayItCandidate && $0.isSayItDue(before: endOfToday) && !today.contains($0.key) }
+            .filter { ($0.sayItAt ?? .distantPast) < startOfToday }
+            .sorted {
+                ($0.sayItPinned ? 0 : 1, $0.sayItAt == nil ? 0 : 1, -$0.usefulness, $0.sayItDue ?? .distantPast, $0.frequencyRank)
+                    < ($1.sayItPinned ? 0 : 1, $1.sayItAt == nil ? 0 : 1, -$1.usefulness, $1.sayItDue ?? .distantPast, $1.frequencyRank)
+            }
+
         return DailyPlan(
             reviews: Array(reviews.prefix(takeReviews)),
             new: Array(waitingNew.prefix(takeNew)),
             spotChecks: Array(spotPool.prefix(takeSpot)),
             extraNew: Array(waitingNew.dropFirst(takeNew)),
             laterReviews: Array(reviews.dropFirst(takeReviews)),
-            doneToday: doneToday
+            doneToday: doneToday,
+            sayIt: Array(sayItPool.prefix(max(0, mix.sayIt - doneSayIt))),
+            doneSayIt: doneSayIt
         )
     }
 

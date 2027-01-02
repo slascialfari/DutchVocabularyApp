@@ -86,6 +86,16 @@ final class LearningItem {
     /// Last time this card came up as a spot check (known word re-tested), for the daily limit.
     var spotCheckedAt: Date? = nil
 
+    /// Say it (R2): the question ready for the next time, its own schedule, and whether I added
+    /// the card to Say it myself.
+    var sayItPrompt: SayItPrompt? = nil
+    var sayItDue: Date? = nil
+    var sayItInterval: Double = 0
+    var sayItAt: Date? = nil
+    var sayItPasses: Int = 0
+    var sayItMisses: Int = 0
+    var sayItPinned: Bool = false
+
     /// "Kinda" answers in a row (reset by "No" or "Got it"); two make the word tricky (R1).
     var kindaStreak: Int = 0
     /// Practice exercise ready for the next time this tricky word slips; nil until written.

@@ -41,6 +41,7 @@ struct ScheduleSnapshot {
     let drillsPassed: Int
     let drillsFailed: Int
     let lastDrillStyle: String
+    let sayIt: (prompt: SayItPrompt?, due: Date?, interval: Double, at: Date?, passes: Int, misses: Int)
 
     init(_ item: LearningItem) {
         status = item.status
@@ -59,6 +60,7 @@ struct ScheduleSnapshot {
         drillsPassed = item.drillsPassed
         drillsFailed = item.drillsFailed
         lastDrillStyle = item.lastDrillStyle
+        sayIt = (item.sayItPrompt, item.sayItDue, item.sayItInterval, item.sayItAt, item.sayItPasses, item.sayItMisses)
     }
 
     func restore(to item: LearningItem) {
@@ -78,6 +80,8 @@ struct ScheduleSnapshot {
         item.drillsPassed = drillsPassed
         item.drillsFailed = drillsFailed
         item.lastDrillStyle = lastDrillStyle
+        (item.sayItPrompt, item.sayItDue, item.sayItInterval) = (sayIt.prompt, sayIt.due, sayIt.interval)
+        (item.sayItAt, item.sayItPasses, item.sayItMisses) = (sayIt.at, sayIt.passes, sayIt.misses)
     }
 }
 

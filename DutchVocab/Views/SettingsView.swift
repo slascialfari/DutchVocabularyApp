@@ -10,6 +10,7 @@ struct SettingsView: View {
     @AppStorage(LessonSettings.newPercentKey) private var newPercent = LessonSettings.defaultNewPercent
     @AppStorage(LessonSettings.spotPercentKey) private var spotPercent = LessonSettings.defaultSpotPercent
     @AppStorage(LessonSettings.pauseNewKey) private var pauseNew = true
+    @AppStorage(SayItSettings.perDayKey) private var sayItPerDay = SayItSettings.defaultPerDay
     @AppStorage(DrillSettings.aboutMeKey) private var aboutMe = ""
 
     /// The day split by the mix, as a bar and in words.
@@ -54,11 +55,14 @@ struct SettingsView: View {
                     ForEach(LessonSettings.spotPercentOptions, id: \.self) { Text($0 == 0 ? "Off" : "\($0)%").tag($0) }
                 }
                 mixPreview
+                Picker("Say it cards", selection: $sayItPerDay) {
+                    ForEach(SayItSettings.perDayOptions, id: \.self) { Text($0 == 0 ? "Off" : "\($0) a day").tag($0) }
+                }
                 Toggle("Pause new words when reviews pile up", isOn: $pauseNew)
             } header: {
                 Text("Daily practice")
             } footer: {
-                Text("One session a day: close it any time and it carries on where you left off. Reviews get what new words and spot checks don't use\(pauseNew ? "; when more reviews are due than their share, new words pause until you've caught up" : ""). Reviews that don't fit wait for tomorrow, most fragile first. A missed card comes back \(LessonSettings.requeueGap) cards later, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades.")
+                Text("One session a day: close it any time and it carries on where you left off. Reviews get what new words and spot checks don't use\(pauseNew ? "; when more reviews are due than their share, new words pause until you've caught up" : ""). Reviews that don't fit wait for tomorrow, most fragile first. A missed card comes back \(LessonSettings.requeueGap) cards later, then tomorrow. Spot checks re-test words you marked as known, so nothing quietly fades. Say it cards ask you to use a verb or expression you know in a typed answer; only the word counts, not the grammar.")
             }
 
             Section {

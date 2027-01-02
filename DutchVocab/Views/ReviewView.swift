@@ -14,6 +14,7 @@ struct ReviewView: View {
     /// Exercise cards (by position) shown as a flashcard because the learner didn't wait.
     @State private var skippedDrills: Set<Int> = []
     @State private var spot = (confirmed: 0, shaky: 0)
+    @State private var sayItTally = (recalled: 0, helped: 0, missed: 0)
     @State private var requeued: Set<String> = []
     /// Answers given in this lesson, newest last, so "Back" can undo them one by one.
     @State private var history: [Answered] = []
@@ -34,20 +35,24 @@ struct ReviewView: View {
     @State private var lookup: SelectedWord?
     private let sentences = SentenceService.shared
     private let drills = DrillService.shared
+    private let sayIt = SayItService.shared
 
     /// A card in the lesson: a flashcard, or a practice exercise that follows a tricky word.
     struct LessonCard {
         let item: LearningItem
         /// Set for an exercise: how the word's flashcard was answered.
         var drillAfter: ReviewAnswer? = nil
+        /// A Say it card (R2): recall the word by using it.
+        var sayIt = false
     }
 
-    private enum Shown { case flashcard, drill(Drill), writingDrill }
+    private enum Shown { case flashcard, drill(Drill), writingDrill, sayIt }
 
     /// How the card at `index` is shown: an exercise not written yet waits (or, when writing
     /// failed or was skipped, falls back to the flashcard).
     private func shown(_ position: Int) -> Shown {
         let card = queue[position]
+        if card.sayIt { return .sayIt }
         guard card.drillAfter != nil, !skippedDrills.contains(position) else { return .flashcard }
         if let drill = card.item.drill { return .drill(drill) }
         return drills.loading.contains(card.item.key) ? .writingDrill : .flashcard
@@ -73,6 +78,12 @@ struct ReviewView: View {
                                 .id("\(at)-\(drillAttempt)")
                         case .writingDrill:
                             writingDrillCard
+                        case .sayIt:
+                            let at = index
+                            SayItCard(item: queue[at].item,
+                                      onResult: { recordSayIt($0, at: at) },
+                                      onContinue: { continueSayIt(at: at) })
+                                .id("say-\(at)-\(drillAttempt)")
                         case .flashcard:
                             flashcard(queue[index].item)
                         }
@@ -239,6 +250,22 @@ struct ReviewView: View {
                     if ExplainService.offers(item) {
                         ExplainBox(item: item).padding(.top, 6)
                     }
+                    if !item.isSayItCandidate || item.sayItPinned {
+                        Button {
+                            item.sayItPinned.toggle()
+                            try? context.save()
+                        } label: {
+                            Label(item.sayItPinned ? "In Say it practice" : "Practise saying it",
+                                  systemImage: item.sayItPinned ? "checkmark.bubble.fill" : "text.bubble")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(item.sayItPinned ? .secondary : .accent)
+                        .padding(.top, 2)
+                        .accessibilityHint(item.sayItPinned ? "Takes it out of Say it practice"
+                                                            : "Adds it to Say it: recall it by using it in a sentence")
+                    }
                     if WordNetwork.shared.index[item.key] != nil || item.isUserAdded {
                         Button {
                             networkRequest = NetworkRequest(key: item.key)
@@ -294,7 +321,8 @@ struct ReviewView: View {
 
     /// Cards done (each once, whatever its repeats) out of the session's total.
     private var progress: (done: Int, total: Int) {
-        let answered = Set(history.filter { $0.drillCorrect == nil }.map(\.item.key)).count
+        let answered = Set(history.filter { $0.drillCorrect == nil }
+            .map { $0.sayIt != nil ? "say:" + $0.item.key : $0.item.key }).count
         if isPractice || isExtra { return (min(answered, plannedCount), plannedCount) }
         return (min(doneAtLoad + answered, dayTotal), dayTotal)
     }
@@ -309,6 +337,12 @@ struct ReviewView: View {
             }
             if drillTally.right + drillTally.wrong > 0 {
                 Text("Practice: \(drillTally.right) of \(drillTally.right + drillTally.wrong) right.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            let said = sayItTally.recalled + sayItTally.helped + sayItTally.missed
+            if said > 0 {
+                Text("Say it: \(sayItTally.recalled) of \(said) recalled on your own\(sayItTally.helped > 0 ? ", \(sayItTally.helped) with the word shown" : "").")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -412,6 +446,8 @@ struct ReviewView: View {
         let requeuedAt: Int?
         /// For an exercise answer: whether it was right.
         var drillCorrect: Bool? = nil
+        /// For a Say it card: how it went.
+        var sayIt: SayItOutcome? = nil
     }
 
     private func record(_ answer: ReviewAnswer, _ item: LearningItem) {
@@ -466,6 +502,28 @@ struct ReviewView: View {
                                 index: position, requeuedAt: nil, drillCorrect: correct))
     }
 
+    /// A Say it card answered: saved straight away; the card stays to show the corrected sentence.
+    private func recordSayIt(_ outcome: SayItOutcome, at position: Int) {
+        guard position == index, queue[position].sayIt else { return }
+        let item = queue[position].item
+        let before = ScheduleSnapshot(item)
+        item.applySayIt(outcome)
+        try? context.save()
+        switch outcome {
+        case .passed: sayItTally.recalled += 1
+        case .helped: sayItTally.helped += 1
+        case .missed: sayItTally.missed += 1
+        }
+        history.append(Answered(item: item, answer: outcome == .passed ? .yes : .no, before: before,
+                                wasSpotCheck: false, index: position, requeuedAt: nil, sayIt: outcome))
+    }
+
+    private func continueSayIt(at position: Int) {
+        guard position == index else { return }
+        revealed = false
+        withAnimation(.snappy) { index += 1 }
+    }
+
     /// Moves on from an answered exercise (by tap, or by itself after a right answer).
     private func continueDrill(at position: Int) {
         guard position == index, let last = history.last, last.drillCorrect != nil, last.index == position else { return }
@@ -481,6 +539,16 @@ struct ReviewView: View {
         guard let last = history.popLast() else { return }
         last.before.restore(to: last.item)
         try? context.save()
+        if let outcome = last.sayIt {
+            switch outcome {
+            case .passed: sayItTally.recalled -= 1
+            case .helped: sayItTally.helped -= 1
+            case .missed: sayItTally.missed -= 1
+            }
+            drillAttempt += 1
+            withAnimation(.snappy) { index = last.index; revealed = false }
+            return
+        }
         if let correct = last.drillCorrect {
             if correct { drillTally.right -= 1 } else { drillTally.wrong -= 1 }
             drillAttempt += 1
@@ -515,6 +583,10 @@ struct ReviewView: View {
             ? LessonPlanner.practice(in: context, size: LessonSettings.roundSize)
             : extra ? Array(plan.extra.prefix(LessonSettings.roundSize)) : plan.cards
         queue = cards.map { LessonCard(item: $0) }
+        // Today's Say it cards spread through the session (not in extra or practice rounds).
+        if !practice && !extra {
+            queue = DailyPlan.interleave(queue, plan.sayIt.map { LessonCard(item: $0, sayIt: true) })
+        }
         isExtra = extra && !queue.isEmpty
         isPractice = practice && !queue.isEmpty
         doneAtLoad = plan.doneToday
@@ -530,6 +602,7 @@ struct ReviewView: View {
         revealed = false
         tally = (0, 0, 0)
         spot = (0, 0)
+        sayItTally = (0, 0, 0)
         loaded = true
         #if DEBUG
         // Simulator only: `-reviewStart N` opens the lesson at card N; `-autoAnswer` answers the
@@ -547,6 +620,17 @@ struct ReviewView: View {
                 item.lapses = max(item.lapses, 1)
                 record(.no, item)
                 index = min(1 + LessonSettings.requeueGap, queue.count - 1)
+            }
+        }
+        // `-sayItKey KEY`: puts a Say it card for that word first.
+        if let i = args.firstIndex(of: "-sayItKey"), i + 1 < args.count {
+            let key = args[i + 1]
+            var fetch = FetchDescriptor<LearningItem>(predicate: #Predicate { $0.key == key })
+            fetch.fetchLimit = 1
+            if let item = try? context.fetch(fetch).first {
+                if args.contains("-freshSayIt") { item.sayItPrompt = nil }
+                queue.insert(LessonCard(item: item, sayIt: true), at: 0)
+                Task { await sayIt.prepare([item], context: context) }
             }
         }
         if let i = args.firstIndex(of: "-reviewStart"), i + 1 < args.count, let n = Int(args[i + 1]) {
@@ -587,8 +671,10 @@ struct ReviewView: View {
     /// the background every 10 cards, so the session never waits.
     private func prepareAhead(from position: Int, force: Bool = false) {
         guard force || position % 10 == 0, position < queue.count else { return }
-        let next = queue[position..<min(position + 20, queue.count)].map(\.item)
+        let ahead = queue[position..<min(position + 20, queue.count)]
+        let next = ahead.filter { !$0.sayIt }.map(\.item)
         Task { await sentences.prepare(next, context: context) }
+        Task { await sayIt.prepare(ahead.filter(\.sayIt).map(\.item), context: context) }
         // In a practice round any word may get an exercise.
         Task { await drills.prepare(isPractice ? next : next.filter(\.mayNeedDrill), context: context) }
     }

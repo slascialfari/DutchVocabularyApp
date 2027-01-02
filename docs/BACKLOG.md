@@ -144,6 +144,14 @@ The network linked words that are related, not what I can say with them ("lang" 
 - **N10 Word field:** on focus, the AI builds the word's contexts (chips: "Size: a person or thing" · "Time" for lang) and per context three labelled groups of up to 5: Describe with it, Phrases with it, Actions with it, including words not in my list (faint, tap to see and add). One call per word, stored. The ring is split into the three groups.
 - **N11 Group glows in the overview:** no lines when zoomed out, a soft glow and name per meaning group. Replaces M2.
 
+### R5 — Say it: recall key verbs and expressions by typing ✅ (2 Jan, branch `say-it`)
+Recognising bijhouden isn't the same as finding it when I want to say "keep track". Three cards a day (Settings: off / 3 / 5) ask for a word I already recognise.
+- **Card:** an English title ("To keep track") and a short everyday Dutch question that's naturally answered with the word ("Waar schrijf je je sportresultaten op?"). I type any answer. Only the word counts: typos, grammar and split verbs are fine ("ik moet het weer bijhoden" passes). The AI gives the corrected sentence and a one-line note about the word.
+- **Miss:** "The word is bijhouden", an example with the word, then Try again (counts as helped) or Skip. "I can't think of it: show the word" works the same way.
+- **Which words:** verbs, separable verbs and expressions from the core list that I know or have reviewed at least once. Any other word can join from its revealed card with "Practise saying it".
+- **Own schedule:** a pass on my own spaces it out (3 days, then ×2.5, up to 180); help or a miss brings it back tomorrow. Each time is a new question. It doesn't change the word's recognition schedule.
+- Cards are mixed into Today only (not practice or extra rounds). Undo works; the summary says how many I recalled on my own. Without a connection, a local check finds the word.
+
 ## Later
 - Real-text check (was S4, parked 26 Dec: graded reading now covers the learning path). Paste a real text (news article, letter) → % familiar + add its unknown words; optionally pin 2–3 as benchmarks on Home. Kept as the proof that generated-text progress carries over to real Dutch.
 - Grow the word list: extend the seed in steps of ~1,000 base words (toward ~3,000) and merge new words into an existing install without touching progress. Do it before the unchecked words run low.

@@ -44,7 +44,8 @@ enum LessonSettings {
             minutes: stored(minutesKey, in: minutesOptions, default: defaultMinutes),
             newPercent: stored(newPercentKey, in: newPercentOptions, default: defaultNewPercent),
             spotPercent: stored(spotPercentKey, in: spotPercentOptions, default: defaultSpotPercent),
-            pauseNewWhenBehind: UserDefaults.standard.object(forKey: pauseNewKey) as? Bool ?? true)
+            pauseNewWhenBehind: UserDefaults.standard.object(forKey: pauseNewKey) as? Bool ?? true,
+            sayIt: SayItSettings.perDay)
     }
 
     /// A missed card comes back after this many other cards in the session.
